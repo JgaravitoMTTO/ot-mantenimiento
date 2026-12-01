@@ -181,9 +181,9 @@ h+=`<div class="metric metric-base"><span>BASE DE ALARMA</span><strong>${trend&&
 h+=`<div class="metric metric-unit"><span>UNIDAD</span><strong>${trend&&trend.variable?esc(trend.variable.UNIDAD):'—'}</strong></div>`;byId('summary').innerHTML=h;}
 function lecV02RenderTrend(j){trend=j;if(!j)return;const idx=variables.findIndex(v=>v.ID_VARIABLE===selectedId);if(idx>=0&&j.variable)variables[idx]=Object.assign({},variables[idx],j.variable);renderChart(j);renderHistory(j);renderAlarms(j);paintSummary(window.bootStats||{});}
 function lecV02OpenShell(id){selectedId=id;renderList();const v=variables.find(x=>x.ID_VARIABLE===id);if(!v)return null;byId('detail').innerHTML=detailShell(v);paintSummary(window.bootStats||{});return v;}
-async function selectVariable(id){if(!id)return;lecV02OpenShell(id);const from=byId('from').value,to=byId('to').value;const key=lecV02TrendKey(id,from,to);const cached=lecV02ReadCache(key,600000);if(cached){lecV02RenderTrend(cached);loadTrend({silent:true});return;}await loadTrend({show:true});}
-async function loadTrend(opts={}){if(!selectedId)return;const from=byId('from').value,to=byId('to').value;const key=lecV02TrendKey(selectedId,from,to);const force=opts.force===true,show=opts.show===true&&!opts.silent;if(show)lecV02DelayLoad('CARGANDO TENDENCIA...');
-try{const j=await apiRaw('lecturasTrend',{idVariable:selectedId,filters:{desde:from,hasta:to},forceFresh:force});lecV02WriteCache(key,j);lecV02RenderTrend(j);return j;}catch(e){if(!opts.silent)msg(e.message,'NO FUE POSIBLE CARGAR TENDENCIA');return null;}finally{if(show)lecV02StopLoad();}}
+async function selectVariable(id){if(!id)return;lecV02OpenShell(id);const from=byId('from').value,to=byId('to').value;const key=lecV02TrendKey(id,from,to);if(armaR107E5Id(id)){await loadTrend({force:true,show:true});return;}const cached=lecV02ReadCache(key,600000);if(cached){lecV02RenderTrend(cached);loadTrend({silent:true});return;}await loadTrend({show:true});}
+async function loadTrend(opts={}){if(!selectedId)return;const from=byId('from').value,to=byId('to').value;const reqId=selectedId,reqToken=token(),key=lecV02TrendKey(reqId,from,to);const force=opts.force===true||armaR107E5Id(reqId),show=opts.show===true&&!opts.silent;if(show)lecV02DelayLoad('CARGANDO TENDENCIA...');
+try{const j=await apiRaw('lecturasTrend',{idVariable:reqId,filters:{desde:from,hasta:to},forceFresh:force});if(token()!==reqToken||selectedId!==reqId||!byId('from')||!byId('to')||byId('from').value!==from||byId('to').value!==to)return null;lecV02WriteCache(key,j);lecV02RenderTrend(j);return j;}catch(e){if(!opts.silent)msg(e.message,'NO FUE POSIBLE CARGAR TENDENCIA');return null;}finally{if(show)lecV02StopLoad();}}
 async function allHistory(){if(!selectedId)return;byId('from').value='';byId('to').value='';await loadTrend({force:true,show:true});}
 function lecV02ApplyBootstrap(j,fromCache){session=j.session||session||{};variables=j.variables||[];window.bootStats=j.stats||{};byId('userPill').textContent=(session.nombre||session.user||'')+' // '+(session.nivel||'');
 selectedId=String(j.defaultVariableId||(variables[0]&&variables[0].ID_VARIABLE)||'');trend=null;renderList();paintSummary(window.bootStats||{});byId('varSearch').oninput=renderList;
@@ -607,6 +607,60 @@ async function armaR104RefreshEAAB(){
 const armaR104BootstrapBase=lecV02ApplyBootstrap;
 lecV02ApplyBootstrap=function(j,c){armaR104BootstrapBase(j,c);if(c!==true){armaR104LiveToken=armaR065CanManage?token():'';byId('armaR104EAABRefresh').classList.toggle('hidden',!armaR104LiveToken);}};
 window.addEventListener('storage',function(e){if(e.key==='ARMA_TOKEN'||e.key==='ARMA_SESSION_CACHE'){if(token()!==armaR104LiveToken){armaR104LiveToken='';byId('armaR104EAABRefresh').classList.add('hidden');armaR104Notice('');}}});
+// R107 E5 FIX1 - UI de mediciones reales, sin cambiar agua/ENEL/EAAB.
+function armaR107E5Id(id){return /^VAR-00001[1-8]$/.test(String(id||''));}
+function armaR107E5(v){return !!v&&armaR107E5Id(v.ID_VARIABLE)&&norm(v.FUENTE_DATOS)==='MANUAL'&&norm(v.TIPO_VARIABLE)==='INSTANTANEA'&&norm(v.BASE_ALARMA)==='VALOR';}
+function armaR107Num(x){return (typeof x==='number'||(typeof x==='string'&&x.trim()!==''))&&Number.isFinite(Number(x));}
+function armaR107Fmt(x,d){return armaR107Num(x)?Number(x).toFixed(Math.min(6,Math.max(0,Number.isFinite(Number(d))?Number(d):2))):'SIN DATO';}
+function armaR107Date(x){
+ if(!x)return '—';const s=String(x);if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4);
+ const d=new Date(s);return Number.isFinite(d.getTime())?d.toLocaleString('es-CO',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}):s;
+}
+function armaR107Reporter(p){return p.reportadoPorNombre?(esc(p.reportadoPorNombre)+(p.reportadoPor&&p.reportadoPor!==p.reportadoPorNombre?'<br><small>'+esc(p.reportadoPor)+'</small>':'')):(p.reportadoPor?esc(p.reportadoPor):'—');}
+function armaR107Points(j){return (j.points||[]).filter(p=>p.esLecturaReal===true&&p.idLectura);}
+const armaR107OldChart=renderChart,armaR107OldHistory=renderHistory,armaR107OldShell=detailShell,armaR107OldRender=lecV02RenderTrend;
+const armaR107OldBootKey=lecV02BootKey,armaR107OldTrendKey=lecV02TrendKey;
+lecV02BootKey=function(){return armaR107OldBootKey()+'_R107_E5_FIX1';};
+lecV02TrendKey=function(id,from,to){return armaR107OldTrendKey(id,from,to)+(armaR107E5Id(id)?'_R107_E5_FIX1':'');};
+detailShell=function(v){
+ let h=armaR107OldShell(v);if(!armaR107E5(v))return h;
+ h=h.replace('DIFERENCIA ANALÍTICA','OT DE ORIGEN').replace('PROM. DIARIO','REPORTADO POR').replace('<span>CALIDAD</span>','<span>ESTADO</span>');
+ h=h.replace(/<div class="cards">[\s\S]*?<\/div><\/div><\/div>/,function(m){return m.replace(/<strong>[^<]*<\/strong>/g,'<strong>—</strong>');});
+ return h.replace('SOBRE LÍMITE','FUERA DE LÍMITES').replace('<span><i class="dot orange"></i>CÁLCULO INVÁLIDO</span>','').replace('<span><i class="dot avg"></i>DATO PROMEDIO</span>','').replace('<span><i class="dot suspect"></i>LECTURA SOSPECHOSA</span>','');
+};
+renderChart=function(j){
+ const v=j.variable||{};if(!armaR107E5(v))return armaR107OldChart(j);
+ const box=byId('chart'),pts=armaR107Points(j).filter(p=>armaR107Num(p.baseValue)&&Number.isFinite(Date.parse(p.fechaHoraLectura||p.fechaDia+'T12:00:00-05:00')));
+ if(!pts.length){box.innerHTML='<div class="empty">SIN MEDICIONES NUMÉRICAS EN EL PERÍODO.</div>';return;}
+ const W=1100,H=360,P=55,low=armaR107Num(v.LIMITE_INFERIOR)?Number(v.LIMITE_INFERIOR):null,high=armaR107Num(v.LIMITE_SUPERIOR)?Number(v.LIMITE_SUPERIOR):null;
+ const vals=pts.map(p=>Number(p.baseValue));if(low!==null)vals.push(low);if(high!==null)vals.push(high);let min=Math.min(...vals),max=Math.max(...vals);if(min===max){min-=1;max+=1;}const margin=(max-min)*.1;min-=margin;max+=margin;
+ const ts=p=>Date.parse(p.fechaHoraLectura||p.fechaDia+'T12:00:00-05:00'),first=Math.min(...pts.map(ts)),last=Math.max(...pts.map(ts));
+ const x=p=>last===first?W/2:P+(ts(p)-first)*(W-2*P)/(last-first);
+ let svg=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Tendencia de mediciones reales E5">`;
+ for(let i=0;i<=5;i++){const y=P+i*(H-2*P)/5;svg+=`<line class="gridline" x1="${P}" y1="${y}" x2="${W-P}" y2="${y}"/><text class="label" x="5" y="${y+4}">${armaR107Fmt(max-i*(max-min)/5,v.DECIMALES)}</text>`;}
+ svg+=`<line class="axis" x1="${P}" y1="${H-P}" x2="${W-P}" y2="${H-P}"/>`;
+ for(const [limit,cls,label] of [[low,'limit-low','MIN'],[high,'limit-high','MAX']]){if(limit!==null){const y=pointY(limit,min,max,H,P);svg+=`<line class="${cls}" x1="${P}" y1="${y}" x2="${W-P}" y2="${y}"/><text class="label" x="${W-P-100}" y="${y-5}">${label} ${limit}</text>`;}}
+ for(const p of pts){const cx=x(p),cy=pointY(Number(p.baseValue),min,max,H,P),cls=['ALTO','BAJO'].includes(p.estadoAlarma)?'point alarm':'point';const tip=[armaR107Date(p.fechaHoraLectura||p.fechaDia),armaR107Fmt(p.valor,v.DECIMALES)+' '+v.UNIDAD,p.idOT||p.referencia||'SIN OT',p.reportadoPorNombre||p.reportadoPor||'SIN REPORTANTE',p.estadoAlarma].join(' // ');svg+=`<circle class="${cls}" cx="${cx}" cy="${cy}" r="7" tabindex="0"><title>${esc(tip)}</title></circle>`;}
+ svg+=`<text class="label" x="${P}" y="${H-15}">${esc(armaR107Date(pts[0].fechaDia))}</text><text class="label" text-anchor="end" x="${W-P}" y="${H-15}">${esc(armaR107Date(pts[pts.length-1].fechaDia))}</text></svg>`;box.innerHTML=svg;
+};
+renderHistory=function(j){
+ const v=j.variable||{};if(!armaR107E5(v))return armaR107OldHistory(j);
+ const rows=armaR107Points(j).slice().reverse(),box=byId('history');
+ if(!rows.length){box.innerHTML='<div class="empty">SIN LECTURAS REGISTRADAS EN EL PERÍODO.</div>';return;}
+ let h='<table class="table"><thead><tr><th>FECHA/HORA MEDICIÓN (BOGOTÁ)</th><th>VALOR BRUTO</th><th>VALOR EVALUADO</th><th>ESTADO</th><th>OT / REFERENCIA</th><th>REPORTADO POR</th><th>DILIGENCIADO (BOGOTÁ)</th><th>ORIGEN</th><th>OBSERVACIÓN</th></tr></thead><tbody>';
+ for(const p of rows){const alarm=['ALTO','BAJO'].includes(p.estadoAlarma),cls=alarm?'alarm-row':'',badge=alarm?'red':p.estadoAlarma==='NORMAL'?'green':'';h+=`<tr class="${cls}"><td>${esc(armaR107Date(p.fechaHoraLectura||p.fechaDia||p.fecha))}</td><td>${armaR107Fmt(p.valor,v.DECIMALES)}</td><td>${armaR107Fmt(p.baseValue,v.DECIMALES)}</td><td><span class="badge ${badge}">${esc(p.estadoAlarma||'SIN DATO')}</span></td><td>${esc(p.idOT||p.referencia||'—')}</td><td>${armaR107Reporter(p)}</td><td>${esc(armaR107Date(p.fechaDiligenciamiento))}</td><td>${esc(p.origen||'—')}</td><td>${esc(p.observacion||'')}</td></tr>`;}
+ box.innerHTML=h+'</tbody></table>';
+};
+lecV02RenderTrend=function(j){
+ if(j&&j.variable&&String(j.variable.ID_VARIABLE||'')!==String(selectedId||''))return;
+ armaR107OldRender(j);if(!j||!armaR107E5(j.variable))return;const v=j.variable,cards=byId('detail').querySelectorAll('.var-head .card strong');
+ const values=[armaR107Fmt(v.ULTIMO_VALOR,v.DECIMALES),armaR107Fmt(v.VALOR_ANTERIOR,v.DECIMALES),v.ULTIMA_REFERENCIA||'—',v.ULTIMO_REPORTANTE_NOMBRE||v.ULTIMO_REPORTANTE||'—',(armaR107Num(v.LIMITE_INFERIOR)?v.LIMITE_INFERIOR:'—')+' / '+(armaR107Num(v.LIMITE_SUPERIOR)?v.LIMITE_SUPERIOR:'—'),v.ESTADO_ALARMA||'SIN DATO'];
+ values.forEach((x,i)=>{if(cards[i])cards[i].textContent=x;});
+ if(cards[0]&&v.ULTIMA_FECHA_HORA){const sub=document.createElement('small');sub.textContent=armaR107Date(v.ULTIMA_FECHA_HORA);cards[0].appendChild(document.createElement('br'));cards[0].appendChild(sub);}
+ const q=byId('qualityStrip');if(q){q.innerHTML='<div><span>TIPO</span><strong>INSTANTÁNEA / VALOR</strong></div><div><span>LECTURAS EN RANGO</span><strong>'+armaR107Points(j).length+'</strong></div><div><span>BASE DE EVALUACIÓN</span><strong>VALOR REAL</strong></div><div><span>ESTADO DE DATOS</span><strong>'+esc(j.e5Version?'TRAZABILIDAD R107':'BACKEND E5 SIN CONFIRMAR')+'</strong></div>';}
+ renderList();
+};
+// FIN R107 E5 FIX1
 document.addEventListener('DOMContentLoaded',init);
 </script>
 </body>
