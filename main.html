@@ -722,7 +722,7 @@ body.arma-logged .alarm-center-card{display:flex}
     </a>
   </section>
   <footer class='footer footer-home'>
-    <div class='footer-card'><span class='footer-brand'>ARMA&trade;</span><span class='footer-sep'>//</span><span>Usuario Autorizado: PELEX S.A.S.</span><span class='footer-sep'>//</span><span>GENERADO: 2026-11-27 17:54:13</span></div>
+    <div class='footer-card'><span class='footer-brand'>ARMA&trade;</span><span class='footer-sep'>//</span><span>Usuario Autorizado: PELEX S.A.S.</span><span class='footer-sep'>//</span><span>GENERADO: 2026-12-03 21:04:48</span></div>
   </footer>
 </main>
 </div>
@@ -1526,7 +1526,7 @@ function armaV148NormUser(v){return String(v==null?'':v).toUpperCase().normalize
 function armaV148RTBootKey(user){return 'ARMA_RT_REPORT_BOOT_V328_'+armaV148NormUser(user||'').replace(/[^A-Z0-9_-]/g,'_');}
 function armaV148StoreReportPreload(data){try{const p=data&&data.reportPreload;if(!p||!p.rtReportLite)return false;const u=armaV148NormUser((p.context&&p.context.user)||(armaSession&&armaSession.user)||'');if(!u)return false;localStorage.setItem(armaV148RTBootKey(u),JSON.stringify({ts:Date.now(),data:p,source:'MAIN_V14_9'}));return true;}catch(e){console.warn('ARMA RT boot bridge cache',e);return false;}}
 function armaV149OTBootKey(user){return 'ARMA_ROT_R18_BOOT_'+String(user||'').toUpperCase()+'_SELF';}
-function armaV149StoreOTBoot(data){try{const b=data&&data.otReportBoot;if(!b||!b.ok)return false;const u=String((b.session&&b.session.user)||(armaSession&&armaSession.user)||'').toUpperCase();if(!u)return false;localStorage.setItem(armaV149OTBootKey(u),JSON.stringify({ts:Date.now(),data:b,source:'MAIN_V14_9'}));return true;}catch(e){console.warn('ARMA OT boot bridge cache',e);return false;}}
+function armaV149StoreOTBoot(data){try{const b=data&&data.otReportBoot;if(!b||!b.ok)return false;const u=String((b.session&&b.session.user)||(armaSession&&armaSession.user)||'').toUpperCase();if(!u)return false;if(u!==String((armaSession&&armaSession.user)||'').toUpperCase())return false;const box=JSON.stringify({ts:Date.now(),data:b,source:'MAIN_V14_9'});localStorage.setItem(armaV149OTBootKey(u),box);localStorage.setItem('ARMA_ROT_R31_BOOT_'+u+'_SELF',box);return true;}catch(e){console.warn('ARMA OT boot bridge cache',e);return false;}}
 function armaV147WarmMark(data){try{sessionStorage.setItem(armaV147WarmKey(),JSON.stringify({ts:Date.now(),ready:true,version:String(data.preloadVersion||''),source:String(data.source||'')}));}catch(e){}}
 async function armaV147WarmScope(force){
   if(!armaSession||!armaSession.token||!armaSession.user)return false;
