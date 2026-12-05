@@ -722,7 +722,7 @@ body.arma-logged .alarm-center-card{display:flex}
     </a>
   </section>
   <footer class='footer footer-home'>
-    <div class='footer-card'><span class='footer-brand'>ARMA&trade;</span><span class='footer-sep'>//</span><span>Usuario Autorizado: PELEX S.A.S.</span><span class='footer-sep'>//</span><span>GENERADO: 2026-12-04 21:00:11</span></div>
+    <div class='footer-card'><span class='footer-brand'>ARMA&trade;</span><span class='footer-sep'>//</span><span>Usuario Autorizado: PELEX S.A.S.</span><span class='footer-sep'>//</span><span>GENERADO: 2026-12-04 21:21:35</span></div>
   </footer>
 </main>
 </div>
@@ -1592,18 +1592,16 @@ let armaMainV14Promise=null,armaMainV14FrontShown=false,armaMainV14GeoBusy=false
 function armaMainV14CacheKey(){return 'ARMA_MAINV14_WORKDAY_'+String(armaSession.user||'').toUpperCase();}
 function armaMainV14CacheRead(){try{const raw=localStorage.getItem(armaMainV14CacheKey())||'';if(!raw)return null;const x=JSON.parse(raw);if(!x||!x.data||Date.now()-Number(x.ts||0)>300000)return null;return x.data;}catch(e){return null;}}
 function armaMainV14CacheWrite(data){try{localStorage.setItem(armaMainV14CacheKey(),JSON.stringify({ts:Date.now(),data:data}));}catch(e){}}
-function armaMainV14Hide(){const b=document.getElementById('armaWorkdayBack');if(b){b.classList.add('workday-hidden');b.setAttribute('aria-hidden','true');}armaMainV14Data=null;armaMainV14Location={validated:false,inside:false,plant:''};}
+function armaMainV14Hide(){armaMainV141Close();armaMainV14Data=null;armaMainV14Location={validated:false,inside:false,plant:''};}
 function armaMainV14Esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch];});}
 function armaMainV14SetChip(id,text,mode){const e=document.getElementById(id);if(!e)return;e.textContent=text;e.className='workday-chip '+(mode||'pending');}
 function armaMainV14FormatShift(s){if(!s)return 'TURNO: SIN DATOS';if(s.status==='NO_PROGRAMADO')return 'TURNO: NO PROGRAMADO';let x='TURNO: '+String(s.currentCode||s.todayCode||'SIN CODIGO');if(s.start&&s.end)x+=' // '+s.start+' - '+s.end;return x;}
 function armaMainV141Open(){const b=document.getElementById('armaWorkdayBack');if(!b||!armaMainV14Data)return;b.classList.remove('workday-hidden');b.setAttribute('aria-hidden','false');document.body.classList.add('arma-summary-open');setTimeout(function(){const x=document.getElementById('armaWorkdayCloseX');if(x)x.focus();},30);}
-function armaMainV141Close(){const b=document.getElementById('armaWorkdayBack');if(b){b.classList.add('workday-hidden');b.setAttribute('aria-hidden','true');}document.body.classList.remove('arma-summary-open');}
-function armaMainV141AutoKey(){const d=armaMainV14Data||{};return 'ARMA_MAINV141_SHOWN_'+String(armaSession.user||'USER').toUpperCase()+'_'+String(d.today||'');}
-function armaMainV141AutoOpen(){try{const k=armaMainV141AutoKey();if(sessionStorage.getItem(k)==='SI')return;sessionStorage.setItem(k,'SI');setTimeout(armaMainV141Open,120);}catch(e){setTimeout(armaMainV141Open,120);}}
+function armaMainV141Close(){const b=document.getElementById('armaWorkdayBack');if(b){b.classList.add('workday-hidden');b.setAttribute('aria-hidden','true');}document.body.classList.remove('arma-summary-open');armaA02BlockMenus(false);}
 function armaMainV141ModeLabel(mode){if(mode==='GLOBAL')return 'VISTA: RESUMEN GENERAL';if(mode==='SCOPE')return 'VISTA: ALCANCE AUTORIZADO';return 'VISTA: PERSONAL';}
 function armaMainV141Badge(n){n=Number(n||0);return n>99?'99+':String(n);}
 function armaMainV14Render(data){
-  if(!data||!data.ok||!data.available){armaMainV14Hide();return;}
+  if(!data||!data.ok||!data.available){armaMainV14Data=null;const b=document.getElementById('armaWorkdayBack');if(!b||b.classList.contains('workday-hidden')){armaMainV14Hide();return;}armaA02NoData();const f=document.getElementById('armaWorkdayFreshness');if(f)f.textContent='RESUMEN NO DISPONIBLE. PUEDE CERRAR Y CONTINUAR.';return;}
   armaMainV14Data=data;
   const mode=String(data.viewMode||'PERSONAL').toUpperCase();
   const scope=data.scope||{};
@@ -1651,7 +1649,6 @@ function armaMainV14Render(data){
   armaMainV14UpdateNotificationButton();
   armaMainV14Evaluate();
   armaMainV14MaybeShowFront();
-  armaMainV141AutoOpen();
 }
 function armaMainV14Distance(lat1,lon1,lat2,lon2){return armaGeoDistanceMeters(lat1,lon1,lat2,lon2);}
 function armaMainV14DetectPlant(plants){
@@ -1720,7 +1717,7 @@ async function armaCheckMobileLocationWelcome(){return armaMainV14Load(false);}
 const armaMainV14BaseSetSession=armaSetSession;armaSetSession=function(data){const r=armaMainV14BaseSetSession(data);setTimeout(function(){armaMainV14Load(false);},30);return r;};
 const armaMainV14BaseSetVisitor=armaSetVisitor;armaSetVisitor=function(clearStored){const r=armaMainV14BaseSetVisitor(clearStored);armaMainV14Hide();return r;};
 function armaMainV14Init(){
-  const go=document.getElementById('armaGoDocument');if(go)go.addEventListener('click',function(){armaOpenChildWindow('reportar_ot.html','ARMA_REPORTAR_OT');});
+  const go=document.getElementById('armaGoDocument');if(go)go.addEventListener('click',function(){armaMainV141Close();armaOpenChildWindow('reportar_ot.html','ARMA_REPORTAR_OT');});
   const n=document.getElementById('armaEnableNotifications');if(n)n.addEventListener('click',armaMainV14EnableNotifications);
   const x=document.getElementById('armaWorkdayCloseX');if(x)x.addEventListener('click',armaMainV141Close);
   const ok=document.getElementById('armaWorkdayAccept');if(ok)ok.addEventListener('click',armaMainV141Close);
@@ -1850,7 +1847,7 @@ function armaMainV150PulseInit(){
 armaMainV14Load=async function(force){if(!armaSession||!armaSession.token){armaMainV14Hide();return false;}if(armaMainV14Promise)return armaMainV14Promise;if(!force){const c=armaMainV14CacheRead();if(c){armaMainV14Render(c);armaMainV14DetectPlant(c.plants||[]);return true;}}armaMainV14Promise=armaApi('mainWorkday',{token:armaSession.token}).then(function(data){if(data&&data.ok){armaMainV150WorkdayNetAt=Date.now();armaMainV14CacheWrite(data);armaMainV14Render(data);armaMainV14DetectPlant(data.plants||[]);return true;}return false;}).catch(function(e){console.warn('ARMA mainWorkday',e);return false;}).finally(function(){armaMainV14Promise=null;});return armaMainV14Promise;};
 /* Jornada ya no crea su propio timer/focus. El pulso V15 decide cuando refrescar. */
 armaMainV14Init=function(){
-  const go=document.getElementById('armaGoDocument');if(go)go.addEventListener('click',function(){armaOpenChildWindow('reportar_ot.html','ARMA_REPORTAR_OT');});
+  const go=document.getElementById('armaGoDocument');if(go)go.addEventListener('click',function(){armaMainV141Close();armaOpenChildWindow('reportar_ot.html','ARMA_REPORTAR_OT');});
   const n=document.getElementById('armaEnableNotifications');if(n)n.addEventListener('click',armaMainV14EnableNotifications);
   const x=document.getElementById('armaWorkdayCloseX');if(x)x.addEventListener('click',armaMainV141Close);const ok=document.getElementById('armaWorkdayAccept');if(ok)ok.addEventListener('click',armaMainV141Close);
   const back=document.getElementById('armaWorkdayBack');if(back)back.addEventListener('click',function(e){if(e.target===back)armaMainV141Close();});
@@ -1902,7 +1899,19 @@ const armaMainV151BaseApplyDashboard=armaApplyDashboard;armaApplyDashboard=funct
 const armaMainV151BaseWorkdayRender=armaMainV14Render;armaMainV14Render=function(data){const r=armaMainV151BaseWorkdayRender(data);const c=armaMainV151GeoRead();if(c)armaMainV151ApplyLocation(c);else setTimeout(function(){armaMainV151GeoRefresh(false);},40);return r;};
 armaMainV14Load=async function(force){if(!armaSession||!armaSession.token){armaMainV14Hide();return false;}if(armaMainV14Promise)return armaMainV14Promise;const env=armaMainV151WorkdayEnvelope(ARMA_MAIN_V151_WORKDAY_STALE_MS);if(env&&!armaMainV14Data)armaMainV14Render(env.data);if(!force&&env&&Date.now()-Number(env.ts||0)<=ARMA_MAIN_V151_WORKDAY_FRESH_MS){armaMainV151GeoRefresh(false);return true;}armaMainV14Promise=armaApi('mainWorkday',{token:armaSession.token}).then(function(data){if(data&&data.ok){armaMainV150WorkdayNetAt=Date.now();armaMainV14CacheWrite(data);armaMainV14Render(data);
 armaMainV151GeoRefresh(false);return true;}return false;}).catch(function(e){console.warn('ARMA mainWorkday',e);return false;}).finally(function(){armaMainV14Promise=null;});return armaMainV14Promise;};
-armaMainV141Open=function(){const b=document.getElementById('armaWorkdayBack');if(!b||!armaSession||!armaSession.token)return;const env=armaMainV151WorkdayEnvelope(ARMA_MAIN_V151_WORKDAY_STALE_MS);if(!armaMainV14Data&&env)armaMainV14Render(env.data);b.classList.remove('workday-hidden');b.setAttribute('aria-hidden','false');document.body.classList.add('arma-summary-open');armaMainV151GeoRefresh(false);const fresh=env&&Date.now()-Number(env.ts||0)<=ARMA_MAIN_V151_WORKDAY_FRESH_MS;if(!fresh)armaMainV14Load(true);setTimeout(function(){const x=document.getElementById('armaWorkdayCloseX');if(x)x.focus();},20);};
+armaMainV141Open=function(){
+  const b=document.getElementById('armaWorkdayBack');if(!b||!armaA02SessionOK())return;
+  const env=armaMainV151WorkdayEnvelope(ARMA_MAIN_V151_WORKDAY_STALE_MS);
+  if(!armaMainV14Data&&env)armaMainV14Render(env.data);
+  b.classList.remove('workday-hidden');b.setAttribute('aria-hidden','false');document.body.classList.add('arma-summary-open');armaA02BlockMenus(true);
+  armaMainV151GeoRefresh(false);const fresh=env&&Date.now()-Number(env.ts||0)<=ARMA_MAIN_V151_WORKDAY_FRESH_MS;
+  if(!armaMainV14Data)armaA02NoData();
+  if(!fresh||!armaMainV14Data){const f=document.getElementById('armaWorkdayFreshness');if(f)f.textContent=armaMainV14Data?'ACTUALIZANDO RESUMEN ANTERIOR...':'CONSULTANDO RESUMEN...';
+    const token=String(armaSession.token||'');armaMainV14Load(true).then(function(ok){if(!armaA02SessionOK()||String(armaSession.token||'')!==token||b.classList.contains('workday-hidden'))return;
+      if(!ok||!armaMainV14Data){if(f)f.textContent=armaMainV14Data?'NO SE PUDO ACTUALIZAR. RESUMEN ANTERIOR.':'RESUMEN NO DISPONIBLE. PUEDE CERRAR Y CONTINUAR.';}}).catch(function(){if(f&&armaA02SessionOK()&&String(armaSession.token||'')===token)f.textContent='NO SE PUDO ACTUALIZAR EL RESUMEN.';});
+  }
+  setTimeout(function(){const x=document.getElementById('armaWorkdayCloseX');if(x&&!b.classList.contains('workday-hidden'))x.focus();},20);
+};
 armaAlarmCacheKey=function(){return 'ARMA_ALARM_V151_'+armaMainV151Norm((armaSession&&armaSession.user)||'VISITANTE').replace(/[^A-Z0-9_-]/g,'_');};
 const armaMainV151BaseAlarmRender=armaAlarmRender;armaAlarmRender=function(data){const r=armaMainV151BaseAlarmRender(data);const sc=document.getElementById('alarmCenterScope');if(sc)sc.dataset.baseScope=sc.textContent;const c=armaMainV151GeoRead();if(c)armaMainV151ApplyLocation(c);return r;};
 armaAlarmOpen=function(){const back=document.getElementById('alarmCenterBack');if(!back||!armaSession||!armaSession.token)return;back.classList.remove('alarm-center-hidden');back.setAttribute('aria-hidden','false');document.body.classList.add('arma-alarm-open');const c=armaAlarmCacheRead();if(c)armaAlarmRender(c);armaMainV151GeoRefresh(false);if(!c)armaAlarmLoad(true);else if(Date.now()-armaMainV150LastPulseAt>30000)armaMainV150Pulse('ALARM_OPEN',true);};
@@ -1979,6 +1988,7 @@ armaLogin=async function(){
       document.getElementById('loginPass').value='';
       msg.textContent='';
       armaV13QueueLoginAudit(data.token);
+      armaA02Entry().catch(function(e){console.warn('ARMA A02 resumen login',e);});
       setTimeout(function(){if(armaSession&&armaSession.token)armaMainV14Load(false);},20);
       setTimeout(function(){if(armaSession&&armaSession.token)armaV13RefreshDashboard(true);},250);
       armaV147ScheduleScopeWarm(true);
@@ -2044,54 +2054,36 @@ armaRequireAdminPerm=function(perm){
   alert('NO TIENE PERMISO PARA ESTA ADMINISTRACION.');return false;
 };
 /* === FIN MAIN V15.5 === */
-/* === ARMA MAIN V15.7 MI JORNADA LOGIN-ONLY === */
-let armaMainV157AutoOpenArmed=false;
-armaMainV141AutoOpen=function(){
-  if(!armaMainV157AutoOpenArmed)return;
-  if(!armaSession||!armaSession.token||!armaMainV14Data)return;
-  armaMainV157AutoOpenArmed=false;
-  setTimeout(function(){
-    if(armaSession&&armaSession.token&&armaMainV14Data)armaMainV141Open();
-  },120);
-};
-const armaMainV157BaseLogin=armaLogin;
-armaLogin=async function(){
-  armaMainV157AutoOpenArmed=true;
-  try{await armaMainV157BaseLogin();}
-  finally{
-    if(!armaSession||!armaSession.token)armaMainV157AutoOpenArmed=false;
-    setTimeout(function(){armaMainV157AutoOpenArmed=false;},15000);
-  }
-};
-const armaMainV157BaseVisitor=armaSetVisitor;
-armaSetVisitor=function(clearStored){
-  armaMainV157AutoOpenArmed=false;
-  return armaMainV157BaseVisitor(clearStored);
-};
-/* === FIN MAIN V15.7 === */
-/* === ARMA MAIN V15.8 PERSISTENT SESSION + JORNADA RESUME 10M === */
-const ARMA_MAIN_V158_AWAY_JORNADA_MS=600000;
-let armaMainV158HiddenAt=0,armaMainV158ResumeBusy=false;
-async function armaMainV158ResumeAfterAway(away){
-  if(armaMainV158ResumeBusy||away<ARMA_MAIN_V158_AWAY_JORNADA_MS)return false;
-  if(!armaSession||!armaSession.token)return false;
-  armaMainV158ResumeBusy=true;
-  try{
-    await armaMainV150Pulse('RESUME_10M',true);
-    if(!armaSession||!armaSession.token)return false;
-    await armaMainV14Load(true);
-    if(armaSession&&armaSession.token&&armaMainV14Data)armaMainV141Open();
-    return true;
-  }catch(e){console.warn('ARMA resume 10m',e);return false;}
-  finally{armaMainV158ResumeBusy=false;}
+/* === ARMA MAIN A02 RESUMEN EN CADA ENTRADA / RETORNO === */
+let armaA02Away=false,armaA02PendingToken='',armaA02Inert=[];
+function armaA02SessionOK(){const t=String(localStorage.getItem('ARMA_TOKEN')||'');return !!(t&&armaSession&&String(armaSession.token||'')===t&&window.ARMA_MAIN_LIVE_AUTH_VERIFIED===true&&!armaMainV151LogoutBusy);}
+function armaA02BlockMenus(block){
+  if(block){document.querySelectorAll('.top-global,.sidebar,.main > :not(#armaWorkdayBack)').forEach(function(el){if(!el.inert){el.inert=true;armaA02Inert.push(el);}});}
+  else{armaA02Inert.forEach(function(el){el.inert=false;});armaA02Inert=[];}
 }
-document.addEventListener('visibilitychange',function(){
-  if(document.hidden){armaMainV158HiddenAt=Date.now();return;}
-  const away=Date.now()-Number(armaMainV158HiddenAt||Date.now());armaMainV158HiddenAt=0;
-  if(away>=ARMA_MAIN_V158_AWAY_JORNADA_MS)setTimeout(function(){armaMainV158ResumeAfterAway(away);},220);
-});
-/* V15.8 no cambia timers: pulse 120 s, Jornada 5 min, Dashboard 15 min, Alarmas 30 min. */
-/* === FIN MAIN V15.8 === */
+async function armaA02Entry(){
+  const token=String(localStorage.getItem('ARMA_TOKEN')||'');if(!token||document.hidden||armaMainV151LogoutBusy)return false;
+  if(armaA02PendingToken===token)return false;
+  armaA02PendingToken=token;
+  try{
+    if(!armaA02SessionOK()){armaA02BlockMenus(true);const ok=await armaV13RefreshAuth(true);if(ok!==true)return false;}
+    if(document.hidden||String(localStorage.getItem('ARMA_TOKEN')||'')!==token||!armaA02SessionOK())return false;
+    const b=document.getElementById('armaWorkdayBack');if(!b)return false;
+    if(!b.classList.contains('workday-hidden'))return true;
+    armaMainV141Open();return !b.classList.contains('workday-hidden');
+  }finally{if(armaA02PendingToken===token)armaA02PendingToken='';armaA02ReleaseIfClosed();}
+}
+function armaA02NoData(){
+  ['armaTodayCount','armaOverdueCount','armaOpenCount','armaPerfOpen','armaPerfLate','armaPerformancePct','armaLastBTId','armaLastBTDays','armaOverdueText','armaLastBTText','armaScopeText'].forEach(function(id){const e=document.getElementById(id);if(e)e.textContent='--';});
+  const l=document.getElementById('armaTodayOTList');if(l)l.textContent='SIN DATOS DE RESUMEN';const g=document.getElementById('armaGoDocument');if(g)g.style.display='none';
+}
+function armaA02ReleaseIfClosed(){const b=document.getElementById('armaWorkdayBack');if(!armaA02PendingToken&&(!b||b.classList.contains('workday-hidden')))armaA02BlockMenus(false);}
+function armaA02Return(){if(document.hidden||!armaA02Away)return;armaA02Away=false;armaA02Entry().catch(function(e){console.warn('ARMA A02 resumen',e);});}
+window.addEventListener('blur',function(){armaA02Away=true;});
+window.addEventListener('focus',armaA02Return);
+document.addEventListener('visibilitychange',function(){if(document.hidden)armaA02Away=true;else armaA02Return();});
+window.addEventListener('pageshow',function(e){if(e.persisted){armaA02Away=true;armaA02Return();}});
+/* === FIN MAIN A02 === */
 /* === ARMA MAIN V16.2 SHARED SESSION BRIDGE - BASELINE ESTABLE === */
 function armaMainV161RefreshSharedSessionCache(){
   try{
@@ -2135,6 +2127,7 @@ document.addEventListener('DOMContentLoaded',function(){
     setTimeout(function(){armaV12PrefetchPages();armaPWARegisterServiceWorker();},250);
   };
   if(!token)startAux();
+  if(token&&!document.hidden)armaA02BlockMenus(true);
   const authStartedAt=performance.now();
   window.ARMA_MAIN_AUTH_TIMING={status:'PENDING',storedToken:!!token,mode:window.ARMA_MAIN_R0962_FAST_MODE};
   const authInit=armaV13RefreshAuth(true);
@@ -2142,14 +2135,16 @@ document.addEventListener('DOMContentLoaded',function(){
   Promise.resolve(authInit).then(function(ok){
     window.ARMA_MAIN_R0962_AUTH_MS=Math.round(performance.now());
     window.ARMA_MAIN_AUTH_TIMING={status:ok===true&&window.ARMA_MAIN_LIVE_AUTH_VERIFIED?'LIVE_VALIDATED':(token?'NOT_VERIFIED':'VISITOR'),storedToken:!!token,mode:window.ARMA_MAIN_R0962_FAST_MODE,requestMs:Math.round(performance.now()-authStartedAt),navigationMs:window.ARMA_MAIN_R0962_AUTH_MS};
+    if(ok===true&&token===String(localStorage.getItem('ARMA_TOKEN')||'')&&armaA02SessionOK())armaA02Entry().catch(function(e){console.warn('ARMA A02 resumen inicio',e);});
     if(!ok&&String(localStorage.getItem('ARMA_TOKEN')||'')===token&&token&&!window.ARMA_MAIN_LIVE_AUTH_VERIFIED){
       // Error transitorio: mantener solo nombre visible, retirar permisos cacheados.
       window.ARMA_MAIN_R102_CACHED_MENU=false;const name=String(armaSession.nombre||armaSession.user||'VALIDANDO SESION');
       armaSession={user:'USUARIO',nombre:name,nivel:'SESION NO VERIFICADA',token:'',permissions:{}};
-      armaUpdateUserCard();const l=document.getElementById('userLevelText');if(l)l.textContent='SESION NO VERIFICADA';armaApplyPermissions();
+      armaUpdateUserCard();const l=document.getElementById('userLevelText');if(l)l.textContent='SESION NO VERIFICADA';armaApplyPermissions();armaMainV151ResetVisualState();
     }
   }).catch(function(e){console.warn('ARMA R096.2 auth no bloqueante',e);}).finally(function(){
     if(armaMainBootAuth&&armaMainBootAuth.promise===authInit)armaMainBootAuth=null;
+    armaA02ReleaseIfClosed();
     if(token)startAux();
     // EAAB es auxiliar: solo empieza cuando finaliza la primera revalidacion.
     window.ARMA_MAIN_R0961_EAAB_ALLOWED=true;
@@ -2163,12 +2158,12 @@ document.addEventListener('DOMContentLoaded',function(){
     const current=String(localStorage.getItem('ARMA_TOKEN')||'');
     if(!current||String(armaSession.token||'')!==current){
       window.ARMA_MAIN_LIVE_AUTH_VERIFIED=false;window.ARMA_MAIN_R102_CACHED_MENU=false;armaV13AuthValidated=false;armaR102ClearMenuCache(false);
-      armaRenderVisitor();window.ARMA_MAIN_R0962_FAST_MODE='INVALIDATED_BY_STORAGE';
+      armaRenderVisitor();armaMainV151ResetVisualState();window.ARMA_MAIN_R0962_FAST_MODE='INVALIDATED_BY_STORAGE';
     }
     if(current){armaMainV151LogoutBusy=false;armaV13RefreshAuth(true);}
   });
   // R102: revalidar al retornar a MAIN, sin desactivar menu mientras la red responde.
-  let armaR102LastResume=0;function armaR102Resume(){if(document.hidden)return;const current=String(localStorage.getItem('ARMA_TOKEN')||'');if(!current||String(armaSession.token||'')!==current){window.ARMA_MAIN_LIVE_AUTH_VERIFIED=false;window.ARMA_MAIN_R102_CACHED_MENU=false;armaV13AuthValidated=false;armaR102ClearMenuCache(false);armaRenderVisitor();}if(current&&!armaMainV151LogoutBusy&&Date.now()-armaR102LastResume>1000){armaR102LastResume=Date.now();armaV13RefreshAuth(true);}}
+  let armaR102LastResume=0;function armaR102Resume(){if(document.hidden)return;const current=String(localStorage.getItem('ARMA_TOKEN')||'');if(!current||String(armaSession.token||'')!==current){window.ARMA_MAIN_LIVE_AUTH_VERIFIED=false;window.ARMA_MAIN_R102_CACHED_MENU=false;armaV13AuthValidated=false;armaR102ClearMenuCache(false);armaRenderVisitor();armaMainV151ResetVisualState();}if(current&&!armaMainV151LogoutBusy&&Date.now()-armaR102LastResume>1000){armaR102LastResume=Date.now();armaV13RefreshAuth(true);}}
   window.addEventListener('focus',armaR102Resume);document.addEventListener('visibilitychange',armaR102Resume);window.addEventListener('pageshow',function(e){if(e.persisted)armaR102Resume();});window.addEventListener('online',function(){armaR102LastResume=0;armaR102Resume();});
   armaMainV150PulseInit();
   document.body.addEventListener('click',function(e){const locked=e.target.closest('.arma-locked');if(locked){e.preventDefault();alert('DEBE INICIAR SESION PARA ACCEDER A ESTE MODULO.');}});
