@@ -330,6 +330,19 @@ body.arma-logged .alarm-center-card{display:flex}
 .arma-eaab-alert{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px;margin:0 0 15px;border:1px solid #f4b656;border-left:7px solid #d97706;border-radius:16px;background:linear-gradient(105deg,#fff1d6,#fffdf8);box-shadow:0 10px 24px rgba(151,74,9,.11)}
 .arma-eaab-alert[hidden]{display:none!important}.arma-eaab-alert-copy{min-width:0}.arma-eaab-alert-copy span{display:block;color:#a65d09;font-weight:900;font-size:10px;letter-spacing:.6px}.arma-eaab-alert-copy strong{display:block;margin:4px 0;color:#8a3d00;font-size:20px}.arma-eaab-alert-copy p{margin:0;font-size:11px;font-weight:800;color:#854d0e;line-height:1.4}
 .arma-eaab-alert a{white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;padding:11px 14px;border-radius:12px;background:#9a3412;color:white;font-size:11px;text-decoration:none;font-weight:950}.arma-eaab-alert a:hover{background:#7c2d12}@media(max-width:750px){.arma-eaab-alert{flex-direction:column;align-items:stretch}.arma-eaab-alert a{white-space:normal}.arma-eaab-alert-copy strong{font-size:17px}}
+/* ARMA MAIN A02 V01 - CABECERA CELULAR */
+@media(max-width:760px){
+html.arma-a02v01-phone .top-actions{--arma-a02v01-width:clamp(60px,calc((100vw - 168px) / 2),92.4px);grid-template-columns:minmax(0,1fr) var(--arma-a02v01-width)!important}
+html.arma-a02v01-phone body.arma-logged .top-actions{grid-template-columns:minmax(0,1fr) repeat(2,var(--arma-a02v01-width))!important}
+html.arma-a02v01-phone .top-actions #notifyCard,html.arma-a02v01-phone .top-actions #alarmCenterCard{width:100%!important;min-width:0!important;height:60px!important;justify-content:center}
+html.arma-a02v01-phone .top-actions #alarmCenterBadge{right:7px;top:6px}
+}
+@media(max-width:400px){
+html.arma-a02v01-phone body.arma-logged .top-actions .date-live-card{padding:7px 6px!important;gap:5px!important}
+html.arma-a02v01-phone body.arma-logged .date-live-card .top-card-img{width:28px!important;height:28px!important}
+html.arma-a02v01-phone body.arma-logged .date-live-text strong{font-size:14px!important;white-space:nowrap}
+html.arma-a02v01-phone body.arma-logged .date-live-text span{font-size:13px!important;white-space:nowrap}
+}
 
   </style>
 <script>
@@ -722,7 +735,7 @@ body.arma-logged .alarm-center-card{display:flex}
     </a>
   </section>
   <footer class='footer footer-home'>
-    <div class='footer-card'><span class='footer-brand'>ARMA&trade;</span><span class='footer-sep'>//</span><span>Usuario Autorizado: PELEX S.A.S.</span><span class='footer-sep'>//</span><span>GENERADO: 2026-12-04 22:39:10</span></div>
+    <div class='footer-card'><span class='footer-brand'>ARMA&trade;</span><span class='footer-sep'>//</span><span>Usuario Autorizado: PELEX S.A.S.</span><span class='footer-sep'>//</span><span>GENERADO: 2026-12-05 08:05:43</span></div>
   </footer>
 </main>
 </div>
@@ -1470,6 +1483,7 @@ function armaIsPhoneDevice(){
   const sw=Math.min(Number(screen.width||9999),Number(screen.height||9999));
   return coarse&&touch&&sw<=600;
 }
+try{document.documentElement.classList.toggle('arma-a02v01-phone',armaIsPhoneDevice());}catch(_e){}
 function armaSetSession(data){
   armaSession={user:data.user||'VISITANTE',nombre:data.nombre||data.user||'VISITANTE',nivel:data.nivel||'USUARIO VALIDADO',token:data.token||localStorage.getItem('ARMA_TOKEN')||'',permissions:data.permissions||{}};
   if(armaSession.token){localStorage.setItem('ARMA_TOKEN',armaSession.token);armaWriteSessionCache();}
