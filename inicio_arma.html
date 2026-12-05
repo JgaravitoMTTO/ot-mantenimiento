@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./arma-avatar-192.png">
+<title>A.R.M.A. | Inicio</title>
+<style>
+html,body{margin:0;width:100%;height:100%;background:#000;color:#fff}
+body{display:grid;place-items:center;font:14px system-ui,sans-serif}
+img{display:block;width:100%;height:100%;position:fixed;inset:0;object-fit:contain}
+a{position:fixed;bottom:max(16px,env(safe-area-inset-bottom));right:16px;color:#fff;padding:10px;text-decoration:underline}
+</style>
+<noscript><meta http-equiv="refresh" content="3;url=./main.html?source=pwa"></noscript>
+</head>
+<body>
+<img id="armaSplash" alt="A.R.M.A.">
+<a id="armaContinue" href="./main.html?source=pwa">Omitir</a>
+<script>
+(function(){
+  'use strict';
+  const target='./main.html?source=pwa';
+  const start=performance.now();
+  let done=false;
+  function finish(){if(done)return;done=true;location.replace(target);}
+  setTimeout(finish,2800);
+  const image=document.getElementById('armaSplash');
+  document.getElementById('armaContinue').addEventListener('click',function(e){e.preventDefault();finish();});
+  if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return;}
+  image.addEventListener('load',function(){setTimeout(finish,Math.max(0,Math.min(2520,2800-(performance.now()-start))));},{once:true});
+  image.addEventListener('error',finish,{once:true});
+  image.src='./arma-splash-boot.gif';
+})();
+</script>
+</body>
+</html>
