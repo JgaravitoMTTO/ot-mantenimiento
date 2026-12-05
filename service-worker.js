@@ -1,7 +1,8 @@
-/* A.R.M.A. PWA SERVICE WORKER V04.2 - PUBLIC EXTERNAL BROWSER */
-const ARMA_SW_VERSION = 'arma-pwa-v04-2-public-external-browser-20260711';
+/* A.R.M.A. PWA SERVICE WORKER V04.5 - LANZAMIENTO CACHE LOCAL */
+const ARMA_SW_VERSION = 'arma-pwa-v04-5-cache-launch-20261205';
 const ARMA_STATIC_CACHE = `${ARMA_SW_VERSION}-static`;
-const ARMA_PAGE_CACHE = `${ARMA_SW_VERSION}-pages`;
+// Conservar las paginas offline ya descargadas; el formato no cambia.
+const ARMA_PAGE_CACHE = 'arma-pwa-v04-2-public-external-browser-20260711-pages';
 
 const ARMA_SCOPE_PATH = '/ot-mantenimiento/';
 const ARMA_OFFLINE_URL = './offline.html';
@@ -16,13 +17,15 @@ const ARMA_STATIC_ASSETS = [
   './arma-avatar-512.png',
   './arma-avatar-maskable-512.png',
   './arma-avatar-apple-180.png',
-  './manifest.webmanifest'
+  './manifest.webmanifest',
+  './inicio_arma.html',
+  './arma-splash-boot.gif'
 ];
 
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(ARMA_STATIC_CACHE)
-      .then(cache => cache.addAll(ARMA_STATIC_ASSETS))
+      .then(cache => cache.addAll(ARMA_STATIC_ASSETS.map(url => new Request(url, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   );
 });
@@ -125,6 +128,25 @@ async function armaStaleWhileRevalidate(request) {
   return cached || networkPromise || Response.error();
 }
 
+// Manifest y lanzamiento: red primero; no inyectar navegacion en el splash.
+async function armaNetworkFirstLaunchAsset(request, path, isLaunch) {
+  try {
+    const response = await fetch(request, { cache: 'no-store' });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    try {
+      const cache = await caches.open(ARMA_STATIC_CACHE);
+      await cache.put(path, response.clone());
+    } catch (error) { /* Un fallo de cache no impide servir la red. */ }
+    return response;
+  } catch (error) {
+    const cache = await caches.open(ARMA_STATIC_CACHE);
+    const cached = await cache.match(path);
+    if (cached) return cached;
+    if (isLaunch) return Response.redirect(new URL('./main.html?source=pwa', self.location.href).href, 302);
+    return Response.error();
+  }
+}
+
 self.addEventListener('fetch', event => {
   const request = event.request;
 
@@ -136,6 +158,24 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;
 
   if (!url.pathname.startsWith(ARMA_SCOPE_PATH)) return;
+
+  if (url.pathname === ARMA_SCOPE_PATH + 'manifest.webmanifest') {
+    event.respondWith(armaNetworkFirstLaunchAsset(request, './manifest.webmanifest', false));
+    return;
+  }
+  if (url.pathname === ARMA_SCOPE_PATH + 'inicio_arma.html') {
+    // El lanzador versionado se precarga al instalar este worker.
+    // Servir solo la cache de ESTA version; red como respaldo.
+    event.respondWith((async () => {
+      try {
+        const cache = await caches.open(ARMA_STATIC_CACHE);
+        const cached = await cache.match('./inicio_arma.html');
+        if (cached && cached.ok) return cached;
+      } catch (error) { /* Si falla la cache, conservar la ruta de red. */ }
+      return armaNetworkFirstLaunchAsset(request, './inicio_arma.html', true);
+    })());
+    return;
+  }
 
   if (
     request.mode === 'navigate' ||

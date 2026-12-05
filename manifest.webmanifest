@@ -1,13 +1,21 @@
 {
-  "name": "A.R.M.A. | Asset Reliability & Maintenance Analytics",
-  "short_name": "ARMA",
-  "description": "Plataforma industrial ARMA para mantenimiento, confiabilidad y analitica operativa.",
-  "start_url": "./main.html",
-  "scope": "./",
+  "id": "/ot-mantenimiento/",
+  "name": "A.R.M.A. — Asset Reliability & Maintenance Analytics",
+  "short_name": "A.R.M.A.",
+  "description": "Plataforma de confiabilidad, mantenimiento y gestión de activos.",
+  "lang": "es-CO",
+  "dir": "ltr",
+  "start_url": "/ot-mantenimiento/inicio_arma.html?source=pwa",
+  "scope": "/ot-mantenimiento/",
   "display": "standalone",
-  "orientation": "portrait-primary",
   "background_color": "#000000",
-  "theme_color": "#000000",
+  "theme_color": "#004b9b",
+  "orientation": "any",
+  "categories": [
+    "business",
+    "productivity",
+    "utilities"
+  ],
   "icons": [
     {
       "src": "arma-avatar-192.png",
@@ -26,12 +34,62 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Reportar RT",
+      "short_name": "Reportar RT",
+      "description": "Crear un reporte técnico",
+      "url": "./reportar_rt.html?source=pwa-shortcut",
+      "icons": [
+        {
+          "src": "arma-avatar-192.png",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
-      "src": "arma-avatar-maskable-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "name": "Bitácora RT",
+      "short_name": "Bitácora",
+      "description": "Consultar reportes técnicos",
+      "url": "./bitacora_rt.html?source=pwa-shortcut",
+      "icons": [
+        {
+          "src": "arma-avatar-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "MEL Activos",
+      "short_name": "MEL",
+      "description": "Consultar y gestionar activos",
+      "url": "./mel.html?source=pwa-shortcut",
+      "icons": [
+        {
+          "src": "arma-avatar-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Turnos",
+      "short_name": "Turnos",
+      "description": "Consultar turnos de mantenimiento",
+      "url": "./turnos.html?source=pwa-shortcut",
+      "icons": [
+        {
+          "src": "arma-avatar-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
-  ]
+  ],
+  "launch_handler": {
+    "client_mode": [
+      "focus-existing",
+      "auto"
+    ]
+  }
 }
