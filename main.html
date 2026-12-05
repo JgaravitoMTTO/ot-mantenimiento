@@ -722,7 +722,7 @@ body.arma-logged .alarm-center-card{display:flex}
     </a>
   </section>
   <footer class='footer footer-home'>
-    <div class='footer-card'><span class='footer-brand'>ARMA&trade;</span><span class='footer-sep'>//</span><span>Usuario Autorizado: PELEX S.A.S.</span><span class='footer-sep'>//</span><span>GENERADO: 2026-12-03 21:04:48</span></div>
+    <div class='footer-card'><span class='footer-brand'>ARMA&trade;</span><span class='footer-sep'>//</span><span>Usuario Autorizado: PELEX S.A.S.</span><span class='footer-sep'>//</span><span>GENERADO: 2026-12-04 21:00:11</span></div>
   </footer>
 </main>
 </div>
@@ -1883,7 +1883,18 @@ const n=rows[0]||null;loc={validated:true,inside:false,plant:'FUERA DE PLANTA',d
 function armaMainV151WorkdayEnvelope(maxAge){try{const raw=localStorage.getItem(armaMainV14CacheKey())||'';if(!raw)return null;const x=JSON.parse(raw);if(!x||!x.data)return null;if(Date.now()-Number(x.ts||0)>Number(maxAge||0))return null;const u=armaMainV151Norm(x.data.session&&x.data.session.user||'');if(u&&u!==armaMainV151Norm(armaSession&&armaSession.user||''))return null;return x;}catch(e){return null;}}
 function armaMainV151ResetVisualState(){try{const n=document.getElementById('notifyBadge');if(n)n.textContent='0';const a=document.getElementById('alarmCenterBadge');if(a)a.textContent='0';const tc=document.getElementById('armaTodayCount');if(tc)tc.textContent='0';const oc=document.getElementById('armaOverdueCount');if(oc)oc.textContent='0';const op=document.getElementById('armaOpenCount');if(op)op.textContent='0';const list=document.getElementById('armaTodayOTList');if(list)list.innerHTML='<div class="workday-empty">INICIE SESION PARA CONSULTAR PENDIENTES.</div>';armaMainV14Data=null;armaAlarmData=null;
 armaMainV14Location={validated:false,inside:false,plant:''};armaMainV141Close();armaAlarmClose();armaAlarmSetIcon({counts:{active:0,unseen:0}});}catch(e){}}
-const armaMainV151BaseApi=armaApi;armaApi=async function(action,payload){payload=payload||{};const reqToken=String(payload.token||'');const out=await armaMainV151BaseApi(action,payload);if(action!=='login'&&action!=='logout'&&reqToken){const current=String(localStorage.getItem('ARMA_TOKEN')||'');if(reqToken!==current)throw new Error('STALE_SESSION_RESPONSE');}return out;};
+let armaMainBootAuth=null;
+const armaMainV151BaseApi=armaApi;
+armaApi=async function(action,payload){
+  payload=payload||{};const reqToken=String(payload.token||'');const boot=armaMainBootAuth;
+  if(boot&&reqToken===boot.token&&/^(mainDashboard|mainPulse|mainWorkday|alarmCenterBootstrap|scopeWarmCurrentUser)$/.test(action)){
+    const ok=await boot.promise;
+    if(ok!==true||!window.ARMA_MAIN_LIVE_AUTH_VERIFIED||reqToken!==String(localStorage.getItem('ARMA_TOKEN')||''))throw new Error('BOOT_AUTH_NOT_VERIFIED');
+  }
+  const out=await armaMainV151BaseApi(action,payload);
+  if(action!=='login'&&action!=='logout'&&reqToken){const current=String(localStorage.getItem('ARMA_TOKEN')||'');if(reqToken!==current)throw new Error('STALE_SESSION_RESPONSE');}
+  return out;
+};
 const armaMainV151BaseSetSession=armaSetSession;armaSetSession=function(data){if(armaMainV151LogoutBusy)return false;return armaMainV151BaseSetSession(data);};
 const armaMainV151BaseLogin=armaLogin;armaLogin=async function(){armaMainV151LogoutBusy=false;return armaMainV151BaseLogin();};
 armaLogout=function(){if(armaMainV151LogoutBusy)return;const token=String((armaSession&&armaSession.token)||localStorage.getItem('ARMA_TOKEN')||'');armaMainV151LogoutBusy=true;armaSetVisitor(true);armaMainV151ResetVisualState();try{if(token)fetch(ARMA_API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'logout',token:token}),keepalive:true,cache:'no-store'}).catch(function(){});}catch(e){}setTimeout(function(){try{armaV13RefreshDashboard(true);}catch(e2){}},80);};
@@ -2119,11 +2130,18 @@ document.addEventListener('DOMContentLoaded',function(){
   if(internalReturn){const splash=document.getElementById('armaBootSplash');if(splash)splash.remove();}else setTimeout(armaHideBootSplash,160);
   armaPWAInit();armaStartMainPresence();updateDateCard();setInterval(updateDateCard,60000);
   // Inicializacion local independiente del tiempo de respuesta de authBootstrap.
-  if(!cachedDash){setTimeout(function(){armaV13RefreshDashboard(false);},550);}else if(armaV13DashboardNeedsNetwork()||!!((cachedDash.kpis||{}).snapshotStale)){setTimeout(function(){armaV13RefreshDashboard(true);},1800);}
-  setTimeout(function(){armaV12PrefetchPages();armaPWARegisterServiceWorker();},250);
-  const authInit=armaV13RefreshAuth(true); // Revalidacion EN SEGUNDO PLANO, no es barrera visual.
+  const startAux=function(){
+    if(!cachedDash){setTimeout(function(){armaV13RefreshDashboard(false);},550);}else if(armaV13DashboardNeedsNetwork()||!!((cachedDash.kpis||{}).snapshotStale)){setTimeout(function(){armaV13RefreshDashboard(true);},1800);}
+    setTimeout(function(){armaV12PrefetchPages();armaPWARegisterServiceWorker();},250);
+  };
+  if(!token)startAux();
+  const authStartedAt=performance.now();
+  window.ARMA_MAIN_AUTH_TIMING={status:'PENDING',storedToken:!!token,mode:window.ARMA_MAIN_R0962_FAST_MODE};
+  const authInit=armaV13RefreshAuth(true);
+  if(token)armaMainBootAuth={token:token,promise:authInit};
   Promise.resolve(authInit).then(function(ok){
     window.ARMA_MAIN_R0962_AUTH_MS=Math.round(performance.now());
+    window.ARMA_MAIN_AUTH_TIMING={status:ok===true&&window.ARMA_MAIN_LIVE_AUTH_VERIFIED?'LIVE_VALIDATED':(token?'NOT_VERIFIED':'VISITOR'),storedToken:!!token,mode:window.ARMA_MAIN_R0962_FAST_MODE,requestMs:Math.round(performance.now()-authStartedAt),navigationMs:window.ARMA_MAIN_R0962_AUTH_MS};
     if(!ok&&String(localStorage.getItem('ARMA_TOKEN')||'')===token&&token&&!window.ARMA_MAIN_LIVE_AUTH_VERIFIED){
       // Error transitorio: mantener solo nombre visible, retirar permisos cacheados.
       window.ARMA_MAIN_R102_CACHED_MENU=false;const name=String(armaSession.nombre||armaSession.user||'VALIDANDO SESION');
@@ -2131,6 +2149,8 @@ document.addEventListener('DOMContentLoaded',function(){
       armaUpdateUserCard();const l=document.getElementById('userLevelText');if(l)l.textContent='SESION NO VERIFICADA';armaApplyPermissions();
     }
   }).catch(function(e){console.warn('ARMA R096.2 auth no bloqueante',e);}).finally(function(){
+    if(armaMainBootAuth&&armaMainBootAuth.promise===authInit)armaMainBootAuth=null;
+    if(token)startAux();
     // EAAB es auxiliar: solo empieza cuando finaliza la primera revalidacion.
     window.ARMA_MAIN_R0961_EAAB_ALLOWED=true;
     setTimeout(function(){armaEaabStart();},200);
