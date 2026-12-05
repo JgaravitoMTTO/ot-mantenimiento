@@ -1,5 +1,5 @@
-/* A.R.M.A. PWA SERVICE WORKER V04.4 - LANZAMIENTO INDEPENDIENTE */
-const ARMA_SW_VERSION = 'arma-pwa-v04-4-launch-20261204';
+/* A.R.M.A. PWA SERVICE WORKER V04.5 - LANZAMIENTO CACHE LOCAL */
+const ARMA_SW_VERSION = 'arma-pwa-v04-5-cache-launch-20261205';
 const ARMA_STATIC_CACHE = `${ARMA_SW_VERSION}-static`;
 // Conservar las paginas offline ya descargadas; el formato no cambia.
 const ARMA_PAGE_CACHE = 'arma-pwa-v04-2-public-external-browser-20260711-pages';
@@ -164,7 +164,16 @@ self.addEventListener('fetch', event => {
     return;
   }
   if (url.pathname === ARMA_SCOPE_PATH + 'inicio_arma.html') {
-    event.respondWith(armaNetworkFirstLaunchAsset(request, './inicio_arma.html', true));
+    // El lanzador versionado se precarga al instalar este worker.
+    // Servir solo la cache de ESTA version; red como respaldo.
+    event.respondWith((async () => {
+      try {
+        const cache = await caches.open(ARMA_STATIC_CACHE);
+        const cached = await cache.match('./inicio_arma.html');
+        if (cached && cached.ok) return cached;
+      } catch (error) { /* Si falla la cache, conservar la ruta de red. */ }
+      return armaNetworkFirstLaunchAsset(request, './inicio_arma.html', true);
+    })());
     return;
   }
 
