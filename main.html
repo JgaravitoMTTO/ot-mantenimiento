@@ -343,6 +343,14 @@ html.arma-a02v01-phone body.arma-logged .date-live-card .top-card-img{width:28px
 html.arma-a02v01-phone body.arma-logged .date-live-text strong{font-size:14px!important;white-space:nowrap}
 html.arma-a02v01-phone body.arma-logged .date-live-text span{font-size:13px!important;white-space:nowrap}
 }
+/* ARMA MAIN A02 V02 - LED ESTATICOS DE MODULOS */
+.sidebar :is(.sidebar-form-link[data-perm='BTN_LEER_BITACORA'],.sidebar-form-link[data-perm='BTN_SOLICITUDES'],.sidebar-form-link[data-perm='BTN_DASHBOARD_LORA'],.arma-public-sidebar,#btnSidebarLogout){position:relative;padding-right:20px}
+.sidebar :is(.sidebar-form-link[data-perm='BTN_LEER_BITACORA'],.sidebar-form-link[data-perm='BTN_SOLICITUDES'],.sidebar-form-link[data-perm='BTN_DASHBOARD_LORA'],.arma-public-sidebar,#btnSidebarLogout)::before,
+.module-buttons .arma-btn:is([data-perm='BTN_HOJAS_VIDA'],[data-perm='BTN_IDP'])::before,
+.module-buttons .arma-btn:is([data-perm='BTN_MEL_EQUIPOS'],[data-perm='BTN_TURNOS_MTTO'],[data-perm='BTN_LIBERACION_INOCUIDAD'],[data-perm='BTN_PRODUCCION_KG'],[data-perm='BTN_CONTROL_CAMBIO'],[data-perm='BTN_INDICADORES_GESTION'])::before{content:'';position:absolute;top:6px;right:8px;width:9px;height:9px;box-sizing:border-box;border-radius:50%;border:1px solid rgba(255,255,255,.85);background:#36f96b;box-shadow:0 0 5px rgba(54,249,107,.8),0 0 0 1px rgba(0,35,68,.35);pointer-events:none;z-index:2}
+.module-buttons .arma-btn:is([data-perm='BTN_MEL_EQUIPOS'],[data-perm='BTN_TURNOS_MTTO'],[data-perm='BTN_LIBERACION_INOCUIDAD'],[data-perm='BTN_PRODUCCION_KG'],[data-perm='BTN_CONTROL_CAMBIO'],[data-perm='BTN_INDICADORES_GESTION'])::before{background:#28aaff;box-shadow:0 0 5px rgba(40,170,255,.85),0 0 0 1px rgba(0,35,68,.35)}
+.module-buttons .arma-btn:is([data-perm='BTN_HOJAS_VIDA'],[data-perm='BTN_IDP']) .btn-text,
+.module-buttons .arma-btn:is([data-perm='BTN_MEL_EQUIPOS'],[data-perm='BTN_TURNOS_MTTO'],[data-perm='BTN_LIBERACION_INOCUIDAD'],[data-perm='BTN_PRODUCCION_KG'],[data-perm='BTN_CONTROL_CAMBIO'],[data-perm='BTN_INDICADORES_GESTION']) .btn-text{padding-right:20px}
 
   </style>
 <script>
@@ -735,7 +743,7 @@ html.arma-a02v01-phone body.arma-logged .date-live-text span{font-size:13px!impo
     </a>
   </section>
   <footer class='footer footer-home'>
-    <div class='footer-card'><span class='footer-brand'>ARMA&trade;</span><span class='footer-sep'>//</span><span>Usuario Autorizado: PELEX S.A.S.</span><span class='footer-sep'>//</span><span>GENERADO: 2026-12-05 08:05:43</span></div>
+    <div class='footer-card'><span class='footer-brand'>ARMA&trade;</span><span class='footer-sep'>//</span><span>Usuario Autorizado: PELEX S.A.S.</span><span class='footer-sep'>//</span><span>GENERADO: 2026-12-05 11:11:46</span></div>
   </footer>
 </main>
 </div>
