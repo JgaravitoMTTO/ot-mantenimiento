@@ -743,7 +743,7 @@ html.arma-a02v01-phone body.arma-logged .date-live-text span{font-size:13px!impo
     </a>
   </section>
   <footer class='footer footer-home'>
-    <div class='footer-card'><span class='footer-brand'>ARMA&trade;</span><span class='footer-sep'>//</span><span>Usuario Autorizado: PELEX S.A.S.</span><span class='footer-sep'>//</span><span>GENERADO: 2026-12-05 11:11:46</span></div>
+    <div class='footer-card'><span class='footer-brand'>ARMA&trade;</span><span class='footer-sep'>//</span><span>Usuario Autorizado: PELEX S.A.S.</span><span class='footer-sep'>//</span><span>GENERADO: 2026-12-06 07:49:19</span></div>
   </footer>
 </main>
 </div>
@@ -1572,7 +1572,7 @@ function armaApplyDashboard(data){
   if(!data||!data.ok)return false;const k=data.kpis||{};
   armaSetTotalActivos(k.totalActivosMEL||0);armaSetOTStateCounts(k.totalOTPL||0,k.totalOTE||0);armaSetOTPendingWindow(k.otPendingWindow||{});armaSetOTProgramming(k.otProgramming||{});
   armaBootstrapPlants=Array.isArray(data.plants)?data.plants:[];
-  const st=document.getElementById('systemStatusText');if(st)st.textContent=(data.health&&data.health.online)?'ONLINE':'OFFLINE';
+  if(!armaA03CachedDashboard){if(data.health&&data.health.online===false)armaA03BackendError();else armaA03BackendOK();}
   armaV13DashboardLastRefresh=Date.now();
   if(armaV13AuthValidated&&armaSession&&armaSession.token&&armaIsPhoneDevice()&&armaBootstrapPlants.length)setTimeout(armaCheckMobileLocationWelcome,120);
   return true;
@@ -1586,7 +1586,7 @@ async function armaV13RefreshAuth(force){
 async function armaV13RefreshDashboard(force){
   if(!force&&Date.now()-armaV13DashboardLastRefresh<240000)return true;if(armaV13DashboardPromise)return armaV13DashboardPromise;
   const mobile=armaIsPhoneDevice();const token=localStorage.getItem('ARMA_TOKEN')||'';
-  armaV13DashboardPromise=armaApi('mainDashboard',{token:token,options:{mobile:mobile,includePlants:mobile,forceKpiRefresh:force===true}}).then(function(data){if(data&&data.ok){armaV13DashboardCacheWrite(data);return armaApplyDashboard(data);}return false;}).catch(function(e){console.warn('ARMA mainDashboard',e);const st=document.getElementById('systemStatusText');if(st)st.textContent='OFFLINE';return false;}).finally(function(){armaV13DashboardPromise=null;});
+  armaV13DashboardPromise=armaApi('mainDashboard',{token:token,options:{mobile:mobile,includePlants:mobile,forceKpiRefresh:force===true}}).then(function(data){if(data&&data.ok){armaV13DashboardCacheWrite(data);return armaApplyDashboard(data);}return false;}).catch(function(e){console.warn('ARMA mainDashboard',e);armaA03BackendError();return false;}).finally(function(){armaV13DashboardPromise=null;});
   return armaV13DashboardPromise;
 }
 async function armaBootstrapMain(force){const ok=await armaV13RefreshAuth(force);armaV13RefreshDashboard(force);return ok;}
@@ -1854,13 +1854,17 @@ function armaMainV150ApplyPulse(data,reason){
 async function armaMainV150Pulse(reason,force){
   if(!armaSession||!armaSession.token||document.hidden||navigator.onLine===false)return false;
   if(!force&&Date.now()-armaMainV150LastPulseAt<30000)return true;if(armaMainV150PulsePromise)return armaMainV150PulsePromise;
-  const pulseToken=String(armaSession.token);armaMainV150PulsePromise=armaApi('mainPulse',{token:pulseToken,reason:String(reason||'TIMER')}).then(function(d){if(armaMainV151LogoutBusy||String(localStorage.getItem('ARMA_TOKEN')||'')!==pulseToken||String(armaSession.token||'')!==pulseToken)return false;return armaMainV150ApplyPulse(d,reason);}).catch(function(e){console.warn('ARMA mainPulse',e);return false;}).finally(function(){armaMainV150PulsePromise=null;});
+  const pulseToken=String(armaSession.token);armaMainV150PulsePromise=armaApi('mainPulse',{token:pulseToken,reason:String(reason||'TIMER')}).then(function(d){if(armaMainV151LogoutBusy||String(localStorage.getItem('ARMA_TOKEN')||'')!==pulseToken||String(armaSession.token||'')!==pulseToken)return false;return armaMainV150ApplyPulse(d,reason);}).catch(function(e){if(String(localStorage.getItem('ARMA_TOKEN')||'')===pulseToken)armaA03BackendError();console.warn('ARMA mainPulse',e);return false;}).finally(function(){armaMainV150PulsePromise=null;});
   return armaMainV150PulsePromise;
 }
 function armaMainV150PulseInit(){
   if(armaMainV150PulseTimer)clearInterval(armaMainV150PulseTimer);
   setTimeout(function(){armaMainV150Pulse('INIT',true);},650);
-  armaMainV150PulseTimer=setInterval(function(){armaMainV150Pulse('TIMER',false);},ARMA_MAIN_V150_PULSE_MS);
+  armaMainV150PulseTimer=setInterval(function(){
+    armaMainV150Pulse('TIMER',false);
+    const t=String(localStorage.getItem('ARMA_TOKEN')||'');
+    if(t&&!document.hidden&&navigator.onLine!==false&&!armaMainV151LogoutBusy&&!armaA03AuthFresh(t))armaV13RefreshAuth(false);
+  },ARMA_MAIN_V150_PULSE_MS);
   window.addEventListener('focus',function(){if(Date.now()-armaMainV150LastPulseAt>ARMA_MAIN_V150_RESUME_STALE_MS)armaMainV150Pulse('FOCUS',true);});
   document.addEventListener('visibilitychange',function(){if(document.hidden){armaMainV150HiddenAt=Date.now();return;}const away=Date.now()-Number(armaMainV150HiddenAt||0);if(away>ARMA_MAIN_V150_RESUME_STALE_MS||Date.now()-armaMainV150LastPulseAt>ARMA_MAIN_V150_RESUME_STALE_MS)armaMainV150Pulse('VISIBLE',true);});
   window.addEventListener('online',function(){armaMainV150Pulse('ONLINE',true);});
@@ -1925,7 +1929,7 @@ armaMainV141Open=function(){
   const b=document.getElementById('armaWorkdayBack');if(!b||!armaA02SessionOK())return;
   const env=armaMainV151WorkdayEnvelope(ARMA_MAIN_V151_WORKDAY_STALE_MS);
   if(!armaMainV14Data&&env)armaMainV14Render(env.data);
-  b.classList.remove('workday-hidden');b.setAttribute('aria-hidden','false');document.body.classList.add('arma-summary-open');armaA02BlockMenus(true);
+  b.classList.remove('workday-hidden');b.setAttribute('aria-hidden','false');document.body.classList.add('arma-summary-open');armaA02BlockMenus(true);armaA03SummaryMark();
   armaMainV151GeoRefresh(false);const fresh=env&&Date.now()-Number(env.ts||0)<=ARMA_MAIN_V151_WORKDAY_FRESH_MS;
   if(!armaMainV14Data)armaA02NoData();
   if(!fresh||!armaMainV14Data){const f=document.getElementById('armaWorkdayFreshness');if(f)f.textContent=armaMainV14Data?'ACTUALIZANDO RESUMEN ANTERIOR...':'CONSULTANDO RESUMEN...';
@@ -2010,7 +2014,8 @@ armaLogin=async function(){
       document.getElementById('loginPass').value='';
       msg.textContent='';
       armaV13QueueLoginAudit(data.token);
-      armaA02Entry().catch(function(e){console.warn('ARMA A02 resumen login',e);});
+      armaA03BackendOK();
+      armaA02Entry(true).catch(function(e){console.warn('ARMA A03 resumen login',e);});
       setTimeout(function(){if(armaSession&&armaSession.token)armaMainV14Load(false);},20);
       setTimeout(function(){if(armaSession&&armaSession.token)armaV13RefreshDashboard(true);},250);
       armaV147ScheduleScopeWarm(true);
@@ -2029,19 +2034,21 @@ armaLogin=async function(){
 const armaMainV154BaseRefreshAuth=armaV13RefreshAuth;
 let armaR102AuthToken='',armaR102AuthSerial=0;
 armaV13RefreshAuth=async function(force){
-  const token=String(localStorage.getItem('ARMA_TOKEN')||'');if(!force&&window.ARMA_MAIN_LIVE_AUTH_VERIFIED&&String(armaSession.token||'')===token&&Date.now()-armaV13AuthLastRefresh<240000)return true;if(armaV13AuthPromise&&armaR102AuthToken===token)return armaV13AuthPromise;
+  const token=String(localStorage.getItem('ARMA_TOKEN')||'');
+  if(!force&&armaA03AuthFresh(token))return true;
+  if(armaV13AuthPromise&&armaR102AuthToken===token)return armaV13AuthPromise;
   const serial=++armaR102AuthSerial;armaR102AuthToken=token;
   armaV13AuthPromise=armaApi('authBootstrap',{token:token}).then(function(data){
     if(serial!==armaR102AuthSerial||String(localStorage.getItem('ARMA_TOKEN')||'')!==token||(token&&armaMainV151LogoutBusy))return false;
-    if(data&&data.ok){armaV13AuthLastRefresh=Date.now();return armaApplyAuthBootstrap(data,token);}
+    if(data&&data.ok){armaA03BackendOK();armaV13AuthLastRefresh=Date.now();return armaApplyAuthBootstrap(data,token);}
     if(token&&data&&(data.sessionInvalid===true||data.authenticated===false)){armaSetVisitor(true);return false;}
     console.warn('ARMA authBootstrap transitorio conservando sesion',data||{});return false;
-  }).catch(function(e){console.warn('ARMA authBootstrap red transitoria conservando sesion',e);return false;}).finally(function(){if(serial===armaR102AuthSerial)armaV13AuthPromise=null;});
+  }).catch(function(e){if(serial===armaR102AuthSerial)armaA03BackendError();console.warn('ARMA authBootstrap red transitoria conservando sesion',e);return false;}).finally(function(){if(serial===armaR102AuthSerial)armaV13AuthPromise=null;});
   return armaV13AuthPromise;
 };
 const armaMainV154BaseApplyPulse=armaMainV150ApplyPulse;
 armaMainV150ApplyPulse=function(data,reason){
-  if(data&&data.ok)return armaMainV154BaseApplyPulse(data,reason);
+  if(data&&data.ok){armaA03BackendOK();return armaMainV154BaseApplyPulse(data,reason);}
   if(data&&(data.sessionInvalid===true||data.authenticated===false)){armaSetVisitor(true);return false;}
   console.warn('ARMA mainPulse transitorio conservando sesion',reason||'',data||{});return false;
 };
@@ -2076,36 +2083,62 @@ armaRequireAdminPerm=function(perm){
   alert('NO TIENE PERMISO PARA ESTA ADMINISTRACION.');return false;
 };
 /* === FIN MAIN V15.5 === */
-/* === ARMA MAIN A02 RESUMEN EN CADA ENTRADA / RETORNO === */
-let armaA02Away=false,armaA02PendingToken='',armaA02Inert=[];
+/* === ARMA MAIN A02 V03 - RESUMEN DIARIO + RETORNO SIN BLOQUEO === */
+let armaA02Away=false,armaA02Inert=[];
+let armaA03SeenInPage=Object.create(null),armaA03CachedDashboard=false,armaA03LastBackendOK=0;
+const ARMA_A03_AUTH_MAX_MS=86400000;
+function armaA03BackendOK(){
+  armaA03LastBackendOK=Date.now();const st=document.getElementById('systemStatusText');
+  if(st)st.textContent=navigator.onLine===false?'OFFLINE':'ONLINE';
+}
+function armaA03BackendError(){
+  const st=document.getElementById('systemStatusText');if(!st)return;
+  if(navigator.onLine===false||!armaA03LastBackendOK||Date.now()-armaA03LastBackendOK>=30000)st.textContent='OFFLINE';
+}
+function armaA03AuthFresh(token){
+  if(!token||!armaA02SessionOK()||String(armaSession.token||'')!==token)return false;
+  const age=Date.now()-Number(armaV13AuthLastRefresh||0);
+  if(!Number.isFinite(age)||age<0||age>=ARMA_A03_AUTH_MAX_MS)return false;
+  try{return !!armaR102CacheCandidate(localStorage.getItem(ARMA_R102_MENU_KEY),token);}catch(e){return false;}
+}
 function armaA02SessionOK(){const t=String(localStorage.getItem('ARMA_TOKEN')||'');return !!(t&&armaSession&&String(armaSession.token||'')===t&&window.ARMA_MAIN_LIVE_AUTH_VERIFIED===true&&!armaMainV151LogoutBusy);}
 function armaA02BlockMenus(block){
   if(block){document.querySelectorAll('.top-global,.sidebar,.main > :not(#armaWorkdayBack)').forEach(function(el){if(!el.inert){el.inert=true;armaA02Inert.push(el);}});}
   else{armaA02Inert.forEach(function(el){el.inert=false;});armaA02Inert=[];}
 }
-async function armaA02Entry(){
-  const token=String(localStorage.getItem('ARMA_TOKEN')||'');if(!token||document.hidden||armaMainV151LogoutBusy)return false;
-  if(armaA02PendingToken===token)return false;
-  armaA02PendingToken=token;
-  try{
-    if(!armaA02SessionOK()){armaA02BlockMenus(true);const ok=await armaV13RefreshAuth(true);if(ok!==true)return false;}
-    if(document.hidden||String(localStorage.getItem('ARMA_TOKEN')||'')!==token||!armaA02SessionOK())return false;
-    const b=document.getElementById('armaWorkdayBack');if(!b)return false;
-    if(!b.classList.contains('workday-hidden'))return true;
-    armaMainV141Open();return !b.classList.contains('workday-hidden');
-  }finally{if(armaA02PendingToken===token)armaA02PendingToken='';armaA02ReleaseIfClosed();}
+function armaA03Day(){
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+  const m={};parts.forEach(function(p){m[p.type]=p.value;});return m.year+'-'+m.month+'-'+m.day;
+}
+function armaA03SummaryKey(){return 'ARMA_A03_SUMMARY_DAY_'+encodeURIComponent(String(armaSession.user||'').trim().toUpperCase());}
+function armaA03SummarySeen(){
+  const k=armaA03SummaryKey(),d=armaA03Day();if(armaA03SeenInPage[k]===d)return true;
+  try{return localStorage.getItem(k)===d;}catch(e){return false;}
+}
+function armaA03SummaryMark(){
+  const k=armaA03SummaryKey(),d=armaA03Day();armaA03SeenInPage[k]=d;
+  try{localStorage.setItem(k,d);}catch(e){}
+}
+async function armaA02Entry(explicitLogin){
+  if(document.hidden||!armaA02SessionOK())return false;
+  if(!explicitLogin&&(!document.hasFocus()||armaA03SummarySeen()))return false;
+  const b=document.getElementById('armaWorkdayBack');if(!b)return false;
+  if(b.classList.contains('workday-hidden'))armaMainV141Open();
+  if(!b.classList.contains('workday-hidden')){armaA03SummaryMark();return true;}
+  armaA02ReleaseIfClosed();return false;
 }
 function armaA02NoData(){
   ['armaTodayCount','armaOverdueCount','armaOpenCount','armaPerfOpen','armaPerfLate','armaPerformancePct','armaLastBTId','armaLastBTDays','armaOverdueText','armaLastBTText','armaScopeText'].forEach(function(id){const e=document.getElementById(id);if(e)e.textContent='--';});
   const l=document.getElementById('armaTodayOTList');if(l)l.textContent='SIN DATOS DE RESUMEN';const g=document.getElementById('armaGoDocument');if(g)g.style.display='none';
 }
-function armaA02ReleaseIfClosed(){const b=document.getElementById('armaWorkdayBack');if(!armaA02PendingToken&&(!b||b.classList.contains('workday-hidden')))armaA02BlockMenus(false);}
-function armaA02Return(){if(document.hidden||!armaA02Away)return;armaA02Away=false;armaA02Entry().catch(function(e){console.warn('ARMA A02 resumen',e);});}
+function armaA02ReleaseIfClosed(){const b=document.getElementById('armaWorkdayBack');if(!b||b.classList.contains('workday-hidden'))armaA02BlockMenus(false);}
+function armaA02Return(){if(document.hidden||!armaA02Away)return;armaA02Away=false;armaA02Entry(false).catch(function(e){console.warn('ARMA A03 resumen',e);});}
 window.addEventListener('blur',function(){armaA02Away=true;});
 window.addEventListener('focus',armaA02Return);
 document.addEventListener('visibilitychange',function(){if(document.hidden)armaA02Away=true;else armaA02Return();});
 window.addEventListener('pageshow',function(e){if(e.persisted){armaA02Away=true;armaA02Return();}});
-/* === FIN MAIN A02 === */
+window.addEventListener('offline',armaA03BackendError);
+/* === FIN MAIN A02 V03 === */
 /* === ARMA MAIN V16.2 SHARED SESSION BRIDGE - BASELINE ESTABLE === */
 function armaMainV161RefreshSharedSessionCache(){
   try{
@@ -2139,7 +2172,8 @@ document.addEventListener('DOMContentLoaded',function(){
   }
   // R096.2: el usuario previamente validado ya es visible. La red NO bloquea el regreso.
   window.ARMA_MAIN_R0962_IDENTITY_MS=Math.round(performance.now()); // Solo metrica, no guarda credenciales.
-  const cachedDash=armaV13DashboardCacheRead();if(cachedDash)armaApplyDashboard(cachedDash);
+  const cachedDash=armaV13DashboardCacheRead();
+  if(cachedDash){armaA03CachedDashboard=true;try{armaApplyDashboard(cachedDash);}finally{armaA03CachedDashboard=false;}}
   // R102.1: splash depende exclusivamente del tipo de navegacion, nunca de la cache auth.
   if(internalReturn){const splash=document.getElementById('armaBootSplash');if(splash)splash.remove();}else setTimeout(armaHideBootSplash,160);
   armaPWAInit();armaStartMainPresence();updateDateCard();setInterval(updateDateCard,60000);
@@ -2149,7 +2183,7 @@ document.addEventListener('DOMContentLoaded',function(){
     setTimeout(function(){armaV12PrefetchPages();armaPWARegisterServiceWorker();},250);
   };
   if(!token)startAux();
-  if(token&&!document.hidden)armaA02BlockMenus(true);
+  // A03: bloquear solo mientras el resumen realmente este abierto; nunca por espera de red.
   const authStartedAt=performance.now();
   window.ARMA_MAIN_AUTH_TIMING={status:'PENDING',storedToken:!!token,mode:window.ARMA_MAIN_R0962_FAST_MODE};
   const authInit=armaV13RefreshAuth(true);
@@ -2182,10 +2216,22 @@ document.addEventListener('DOMContentLoaded',function(){
       window.ARMA_MAIN_LIVE_AUTH_VERIFIED=false;window.ARMA_MAIN_R102_CACHED_MENU=false;armaV13AuthValidated=false;armaR102ClearMenuCache(false);
       armaRenderVisitor();armaMainV151ResetVisualState();window.ARMA_MAIN_R0962_FAST_MODE='INVALIDATED_BY_STORAGE';
     }
-    if(current){armaMainV151LogoutBusy=false;armaV13RefreshAuth(true);}
+    if(current){armaMainV151LogoutBusy=false;armaV13RefreshAuth(true).then(function(ok){if(ok&&String(localStorage.getItem('ARMA_TOKEN')||'')===current)armaA02Entry(false);});}
   });
   // R102: revalidar al retornar a MAIN, sin desactivar menu mientras la red responde.
-  let armaR102LastResume=0;function armaR102Resume(){if(document.hidden)return;const current=String(localStorage.getItem('ARMA_TOKEN')||'');if(!current||String(armaSession.token||'')!==current){window.ARMA_MAIN_LIVE_AUTH_VERIFIED=false;window.ARMA_MAIN_R102_CACHED_MENU=false;armaV13AuthValidated=false;armaR102ClearMenuCache(false);armaRenderVisitor();armaMainV151ResetVisualState();}if(current&&!armaMainV151LogoutBusy&&Date.now()-armaR102LastResume>1000){armaR102LastResume=Date.now();armaV13RefreshAuth(true);}}
+  let armaR102LastResume=0;
+  function armaR102Resume(){
+    if(document.hidden)return;
+    const current=String(localStorage.getItem('ARMA_TOKEN')||'');
+    if(!current||String(armaSession.token||'')!==current){
+      window.ARMA_MAIN_LIVE_AUTH_VERIFIED=false;window.ARMA_MAIN_R102_CACHED_MENU=false;armaV13AuthValidated=false;
+      armaR102ClearMenuCache(false);armaRenderVisitor();armaMainV151ResetVisualState();
+    }
+    if(!current||armaMainV151LogoutBusy||navigator.onLine===false)return;
+    if(armaA03AuthFresh(current)){armaA02Entry(false);return;}
+    if(Date.now()-armaR102LastResume<=1000)return;armaR102LastResume=Date.now();
+    armaV13RefreshAuth(false).then(function(ok){if(ok&&String(localStorage.getItem('ARMA_TOKEN')||'')===current)armaA02Entry(false);});
+  }
   window.addEventListener('focus',armaR102Resume);document.addEventListener('visibilitychange',armaR102Resume);window.addEventListener('pageshow',function(e){if(e.persisted)armaR102Resume();});window.addEventListener('online',function(){armaR102LastResume=0;armaR102Resume();});
   armaMainV150PulseInit();
   document.body.addEventListener('click',function(e){const locked=e.target.closest('.arma-locked');if(locked){e.preventDefault();alert('DEBE INICIAR SESION PARA ACCEDER A ESTE MODULO.');}});
