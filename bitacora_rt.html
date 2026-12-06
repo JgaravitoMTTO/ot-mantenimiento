@@ -1,5 +1,5 @@
 ﻿<!doctype html>
-<!-- ARMA RT MODULE V31_3_RTD_SELF_EDIT_AUDIT_20261013_R079_MOBILE_DIALOG_LAYER_CANDIDATO | BUILD: 2026-11-22 09:51:41 -->
+<!-- ARMA RT MODULE V31_3_RTD_SELF_EDIT_AUDIT_20261013_R079_MOBILE_DIALOG_LAYER_CANDIDATO_R041_PDF_VIEWER | BUILD: 2026-12-06 08:38:52 -->
 <html lang="es">
 <head>
 <meta charset="utf-8">
@@ -92,6 +92,15 @@ tr.selected{outline:3px solid rgba(0,118,215,.25);background:#d9ecff!important}
 .detail-grid>.panel{height:100%;display:flex;flex-direction:column}
 .viewer{height:auto;min-height:1048px;flex:1;border:1px dashed #bcd7f5;border-radius:14px;background:#f8fbff;overflow:hidden;display:grid;place-items:center;text-align:center;color:var(--navy)}
 .viewer iframe{width:100%;height:100%;border:0;background:#fff}
+/* R041: visor estable, alternativa Drive visible en escritorio. */
+.rt-pdf-actions{display:none}
+@media(min-width:901px){
+  .viewer.rt-pdf-active{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;min-width:0}
+  .viewer.rt-pdf-active iframe{display:block;width:100%;height:820px;min-height:820px;flex:1 0 auto;border:0;background:#fff}
+  .rt-pdf-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:9px;background:#eef5fc;border-bottom:1px solid #bcd7f5}
+  .rt-pdf-actions a,.rt-pdf-actions button{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:8px 13px;border:1px solid #a6c6e6;border-radius:9px;color:#003c7a;background:#fff;font:800 12px Segoe UI,Arial,sans-serif;text-decoration:none;cursor:pointer}
+  .rt-pdf-actions small{flex-basis:100%;font-size:11px;color:#496783;text-align:center}
+}
 .viewer h2{margin:0 0 6px;font-size:22px;color:var(--navy)}
 .viewer p{font-size:12px;color:var(--muted);font-weight:850}
 .rt-info{display:grid;gap:10px}
@@ -266,7 +275,7 @@ tbody tr:hover{background:#f2f8ff;box-shadow:inset 4px 0 0 #1496df}
         </section>
     </div>
   </section>
-  <footer class="footer"><div class="footer-card"><span>ARMA&trade;</span><span class="footer-sep">//</span><span>REPORTES TECNICOS</span><span class="footer-sep">//</span><span>ARMA DATA EN LINEA</span><span class="footer-sep">//</span><span>GENERADO: 2026-11-22 09:51:41</span></div></footer>
+  <footer class="footer"><div class="footer-card"><span>ARMA&trade;</span><span class="footer-sep">//</span><span>REPORTES TECNICOS</span><span class="footer-sep">//</span><span>ARMA DATA EN LINEA</span><span class="footer-sep">//</span><span>GENERADO: 2026-12-06 08:38:52</span></div></footer>
 </main>
 <script>
 const ARMA_API_URL="https://script.google.com/macros/s/AKfycbyuMMeKzICtFnCnMA3xfmBj9hR1KHklRXytrod5Cj6FVOjjUBrem6bf7JW_Omd68X1FEQ/exec";
@@ -275,6 +284,7 @@ const REQUIRED_PERM="BTN_LEER_BITACORA";
 const ALT_PERM="BTN_RT_CONSULTAR";
 let armaSession={user:"",nombre:"",nivel:"",permissions:{},token:""};
 let selectedRT=null;let rtDetailCache=new Map();const RT_DETAIL_TTL=300000;
+let rtOpenSequence=0; // R041: orden real de seleccion del visor
 let catalogos={};let rtEquiposAll=[];let rtPersonasAll=[];let rtPlantasAll=[];
 let armaLoaderCount=0;let resumen48Shown=false;let rtCurrentPage=1;let rtHasMore=false;const RT_PAGE_SIZE=25;
 function esc(v){let d=document.createElement("div");d.textContent=String(v==null?"":v);return d.innerHTML;}
@@ -294,7 +304,19 @@ async function getRTFast(id,msg){let c=rtCacheGet(id);if(c)return c;let d=await 
 async function prefetchRT(id){if(!id||rtCacheGet(id))return;try{let d=await apiSilent('getRT',{idRT:id,idInt:id,ID_INT:id});if(d&&d.ok)rtCachePut(id,d);}catch(e){}}
 function applyPdfResponse(rt,res){if(!rt||!res||!res.ok)return rt;rt.PDF_FILE_ID=res.fileId||rt.PDF_FILE_ID||'';rt.PDF_URL=res.url||rt.PDF_URL||'';rt.PDF_PREVIEW_URL=res.previewUrl||rt.PDF_PREVIEW_URL||'';rt.ESTADO_PDF=res.estadoPdf||res.message||rt.ESTADO_PDF||'ENCONTRADO_DRIVE';return rt;}
 function applyGeneratedPdf(id,res){selectedRT=applyPdfResponse(selectedRT||{},res);let c=rtCacheGet(id);if(c&&c.rt){applyPdfResponse(c.rt,res);rtCachePut(id,c)}setViewerFromRT(selectedRT);}
-async function hydratePdfLazy(id,rt,seq){if(!rt)return rt;try{let res=await apiSilent('ensureRTPDF',{idRT:id,idInt:id,ID_RT:id,CONSECUTIVO_BT:id});if(res&&res.ok){applyPdfResponse(rt,res);let c=rtCacheGet(id);if(c&&c.rt){applyPdfResponse(c.rt,res);rtCachePut(id,c)}let same=selectedRT&&String(val(selectedRT,['ID_INT','ID_RT','BT','CONSECUTIVO_BT'])||'').toUpperCase()===String(id||'').toUpperCase();if(same&&(!seq||typeof rtOpenSequence==='undefined'||seq===rtOpenSequence)){selectedRT=rt;setViewerFromRT(rt);let ds=document.getElementById('detailStatus');if(ds)ds.textContent=(val(rt,['ESTADO_RT','ESTADO'])||'DETALLE CARGADO')+(res.pending?' // PDF EN PROCESO':(res.generated?' // PDF CREADO':' // PDF VALIDADO'));}}return rt;}catch(e){return rt;}}
+async function hydratePdfLazy(id,rt,seq){
+  if(!rt)return rt;const token=String(armaSession.token||'');
+  try{
+    let res=await apiSilent('ensureRTPDF',{idRT:id,idInt:id,ID_RT:id,CONSECUTIVO_BT:id});
+    if(!token||armaCurrentToken()!==token||String(armaSession.token||'')!==token||(seq&&seq!==rtOpenSequence))return rt;
+    if(res&&res.ok){
+      applyPdfResponse(rt,res);let c=rtCacheGet(id);if(c&&c.rt){applyPdfResponse(c.rt,res);rtCachePut(id,c);}
+      const same=selectedRT&&String(val(selectedRT,['ID_INT','ID_RT','BT','CONSECUTIVO_BT'])||'').toUpperCase()===String(id||'').toUpperCase();
+      if(same){selectedRT=rt;setViewerFromRT(rt);const ds=document.getElementById('detailStatus');if(ds)ds.textContent=(val(rt,['ESTADO_RT','ESTADO'])||'DETALLE CARGADO')+(res.pending?' // PDF EN PROCESO':(res.generated?' // PDF CREADO':' // REFERENCIA PDF CONSULTADA'));}
+    }
+    return rt;
+  }catch(e){return rt;}
+}
 function readSessionCache(){try{let raw=localStorage.getItem("ARMA_SESSION_CACHE")||"";if(!raw)return null;let s=JSON.parse(raw);if(!s||!s.token)return null;if(Date.now()-Number(s.ts||0)>8*60*60*1000)return null;return s;}catch(e){return null;}}
 function writeSessionCache(){try{if(!armaSession||!armaSession.token)return;localStorage.setItem("ARMA_SESSION_CACHE",JSON.stringify({user:armaSession.user||"",nombre:armaSession.nombre||"",nivel:armaSession.nivel||"",token:armaSession.token||"",permissions:armaSession.permissions||{},ts:Date.now(),source:"RT_"+PAGE_MODE}));}catch(e){}}
 function setSessionData(data,token){armaSession={user:data.user||"",nombre:data.nombre||data.user||"",nivel:data.nivel||"",permissions:data.permissions||{},token:token||data.token||armaSession.token||""};if(armaSession.token)localStorage.setItem("ARMA_TOKEN",armaSession.token);writeSessionCache();document.getElementById("userPill").textContent=(armaSession.nombre||armaSession.user)+" // "+armaSession.nivel;}
@@ -470,11 +492,59 @@ function renderRTData(rt){
   box.innerHTML=html;syncRtDetailHeights();
 }
 function syncRtDetailHeights(){try{let dp=document.getElementById("rtDataPanel"),vp=document.getElementById("detailPanel"),vw=document.getElementById("viewer");if(!dp||!vp||!vw)return;vw.style.minHeight="1048px";requestAnimationFrame(function(){let h=Math.max(1048,dp.offsetHeight-64);vw.style.minHeight=h+"px";});}catch(e){}}
-function drivePreviewFromUrl(url){url=String(url||"").trim();if(!url)return"";let m=url.match(/\/d\/([^\/]+)/)||url.match(/[?&]id=([^&]+)/);if(m&&m[1])return "https://drive.google.com/file/d/"+encodeURIComponent(m[1])+"/preview";return url;}
-function getPdfUrl(rt){let url=val(rt,["PDF_PREVIEW_URL","DRIVE_PREVIEW_URL","PREVIEW_URL","URL_PREVIEW"]);if(!url)url=val(rt,["PDF_URL","URL_PDF","LINK_PDF"]);if(!url)url=val(rt,["directUrl","DIRECT_URL","PDF_DIRECT_URL","DOWNLOAD_URL"]);return drivePreviewFromUrl(url);}
-function fitPdfUrl(url){url=String(url||"").trim();if(!url)return"";return url;}
-function setViewerFromRT(rt){let url=getPdfUrl(rt);let v=document.getElementById("viewer");if(!url){v.innerHTML='<div><h2>PDF NO DISPONIBLE</h2><p>LA RT SELECCIONADA AUN NO TIENE PDF ASOCIADO O EL BACKEND NO RETORNO URL.</p></div>';syncRtDetailHeights();return;}let src=fitPdfUrl(url);v.innerHTML='<iframe src="'+esc(src)+'" title="VISOR PDF RT" loading="eager"></iframe>';syncRtDetailHeights();}
-function clearViewer(){selectedRT=null;document.getElementById("detailTitle").textContent="VISOR PDF INTERNO";document.getElementById("detailStatus").textContent="SELECCIONE UNA RT";document.getElementById("viewer").innerHTML='<div><h2>VISOR LISTO</h2><p>SELECCIONE UNA RT PARA CARGAR EL PDF.</p></div>';renderRTData(null);syncRtDetailHeights();}
+/* R041: mantener el archivo canonico existente; no modificar permisos ni regenerar por un fallo del iframe. */
+function rtPdfSafeId(value){const s=String(value||'').trim();return /^[A-Za-z0-9_-]{10,}$/.test(s)?s:'';}
+function rtPdfDriveInfo(value){
+  try{
+    const u=new URL(String(value||'').trim());
+    if(u.protocol!=='https:'||u.username||u.password)return null;
+    if(!['drive.google.com','docs.google.com','drive.usercontent.google.com'].includes(u.hostname))return null;
+    const m=u.pathname.match(/\/d\/([A-Za-z0-9_-]+)(?:\/|$)/);
+    const id=rtPdfSafeId(m?m[1]:u.searchParams.get('id'));
+    if(!id)return null;
+    const key=u.searchParams.get('resourcekey');
+    const suffix=key?'?resourcekey='+encodeURIComponent(key):'';
+    const base='https://drive.google.com/file/d/'+encodeURIComponent(id);
+    return {id:id,preview:base+'/preview'+suffix,view:base+'/view'+suffix};
+  }catch(e){return null;}
+}
+function drivePreviewFromUrl(url){
+  const drive=rtPdfDriveInfo(url);if(drive)return drive.preview;
+  try{const u=new URL(String(url||'').trim());return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch(e){return '';}
+}
+function getPdfUrl(rt){
+  const keys=['PDF_PREVIEW_URL','DRIVE_PREVIEW_URL','PREVIEW_URL','URL_PREVIEW','PDF_URL','URL_PDF','LINK_PDF','directUrl','DIRECT_URL','PDF_DIRECT_URL','DOWNLOAD_URL'];
+  for(const k of keys){const url=drivePreviewFromUrl(val(rt,[k]));if(url)return url;}
+  const id=rtPdfSafeId(val(rt,['PDF_FILE_ID','DRIVE_FILE_ID']));
+  return id?'https://drive.google.com/file/d/'+encodeURIComponent(id)+'/preview':'';
+}
+function fitPdfUrl(url){return String(url||'').trim();}
+function rtPdfViewerMessage(v,title,message){
+  v.classList.remove('rt-pdf-active');delete v.dataset.rtPdfKey;
+  v.replaceChildren();const box=document.createElement('div'),h=document.createElement('h2'),p=document.createElement('p');
+  h.textContent=title;p.textContent=message;box.append(h,p);v.appendChild(box);
+  syncRtDetailHeights();
+}
+function setViewerFromRT(rt){
+  const v=document.getElementById('viewer');if(!v)return;
+  const src=fitPdfUrl(getPdfUrl(rt));
+  if(!src){rtPdfViewerMessage(v,'PDF NO DISPONIBLE','NO HAY UNA URL HTTPS VALIDA PARA EL PDF ASOCIADO.');return;}
+  const drive=rtPdfDriveInfo(src),canonical=rtPdfSafeId(val(rt,['PDF_FILE_ID','DRIVE_FILE_ID']));
+  if(drive&&canonical&&drive.id!==canonical){rtPdfViewerMessage(v,'REFERENCIA PDF NO COINCIDE','EL ID DEL ARCHIVO Y EL ENLACE SON DIFERENTES. REVISAR ANTES DE MOSTRAR O REGENERAR.');return;}
+  const id=String(val(rt,['ID_INT','ID_RT','BT','CONSECUTIVO_BT'])||'').trim().toUpperCase();
+  const key=JSON.stringify([id,src]);
+  // La misma RT suele pasar por lista, detalle y ensureRTPDF. No recargar el iframe si no cambio el archivo.
+  if(v.dataset.rtPdfKey===key&&v.querySelector('iframe')){syncRtDetailHeights();return;}
+  v.replaceChildren();v.classList.add('rt-pdf-active');v.dataset.rtPdfKey=key;
+  const bar=document.createElement('div');bar.className='rt-pdf-actions';
+  const a=document.createElement('a');a.href=drive?drive.view:src;a.target='_blank';a.rel='noopener noreferrer';a.textContent='ABRIR PDF EN PESTANA';
+  const frame=document.createElement('iframe');frame.title='VISOR PDF RT';frame.loading='eager';frame.src=src;
+  const retry=document.createElement('button');retry.type='button';retry.textContent='REINTENTAR VISOR';
+  retry.addEventListener('click',function(){if(v.dataset.rtPdfKey===key&&frame.isConnected)frame.src=src;});
+  const hint=document.createElement('small');hint.textContent='SI EL VISOR NO CARGA, ABRA EL ARCHIVO DIRECTAMENTE. NO ES NECESARIO GENERAR OTRO PDF.';
+  bar.append(a,retry,hint);v.append(bar,frame);syncRtDetailHeights();
+}
+function clearViewer(){rtOpenSequence++;selectedRT=null;document.getElementById('detailTitle').textContent='VISOR PDF INTERNO';document.getElementById('detailStatus').textContent='SELECCIONE UNA RT';rtPdfViewerMessage(document.getElementById('viewer'),'VISOR LISTO','SELECCIONE UNA RT PARA CARGAR EL PDF.');renderRTData(null);syncRtDetailHeights();}
 function parseDt(id){let v=document.getElementById(id).value;if(!v)return null;return new Date(v);}
 async function validateTimes(){let ini=parseDt("rtInicio"), fin=parseDt("rtFin");if(!ini||!fin){armaAlert("DILIGENCIE INICIO Y FIN DE INTERVENCION.");return false;}let rawIni=document.getElementById("rtInicio").value, rawFin=document.getElementById("rtFin").value;if(rawIni.indexOf("T24:")>0||rawFin.indexOf("T24:")>0){armaAlert("HORA 24:00 NO ES VALIDA. USE 00:00 DEL DIA SIGUIENTE.");return false;}let hrs=(fin-ini)/3600000;if(hrs<=0){armaAlert("LA FECHA/HORA FIN DEBE SER MAYOR QUE EL INICIO.");return false;}if(hrs>24){armaAlert("NO ES POSIBLE REPORTAR UNA RT MAYOR A 24 HORAS.");return false;}if(hrs>12){return await armaConfirm("LA RT SUPERA 12 HORAS. ESTO REQUIERE REVISION/APROBACION DEL JEFE. DESEA CONTINUAR?");}return true;}
 function collectRT(){let eqObj=selectedEquipoObj();let subObj=selectedSubsistemaObj();let equipoNombre=equipoText(eqObj)||selectedOptionText('rtEquipo')||document.getElementById('rtEquipo').value;let subNombre=equipoText(subObj)||selectedOptionText('rtSubsistema')||document.getElementById('rtSubsistema').value;return {
@@ -502,12 +572,17 @@ async function generateSelectedPdf(){
   if(!selectedRT){armaAlert("SELECCIONE UNA RT.");return;}
   if(!hasPerm("BTN_RT_GENERAR_PDF")&&!hasPerm("BTN_REPORTES_TECNICOS")&&!hasPerm("BTN_DILIGENCIAR_RT")){armaAlert("NO TIENE PERMISO PARA GENERAR PDF.");return;}
   let id=val(selectedRT,["ID_INT","ID_RT","BT"]);
+  const seq=rtOpenSequence,token=String(armaSession.token||'');
+  const current=()=>!!token&&armaCurrentToken()===token&&String(armaSession.token||'')===token&&seq===rtOpenSequence;
+  if(!current())return;
   try{
     let res=await api("generateRTPDF",{idRT:id,idInt:id},"GENERANDO PDF RT...");
+    if(!current())return;
     if(!res.ok){armaAlert(res.error||res.detail||"NO FUE POSIBLE GENERAR PDF");return;}
     applyGeneratedPdf(id,res);
+    const frame=document.querySelector('#viewer iframe');if(frame)frame.src=frame.src;
     document.getElementById("detailStatus").textContent="PDF ACTUALIZADO";
-  }catch(e){armaAlert("ERROR DE CONEXION");}
+  }catch(e){if(current())armaAlert("ERROR DE CONEXION");}
 }
 /* === ARMA V12 FASTPATH RT === */
 const ARMA_V12_RT_INFLIGHT=new Map();
@@ -528,7 +603,7 @@ async function api(action,payload,msg,timeoutMs=40000){
   try{return await job;}finally{if(read)ARMA_V12_RT_INFLIGHT.delete(key);if(msg)hideArmaLoader();}
 }
 function apiErrorText(e){let t=String((e&&e.message)||e||'ERROR');return /ABORT|SIGNAL IS ABORTED/i.test(t)?'LA RESPUESTA DEL BACKEND TARDO MAS DE LO ESPERADO. A.R.M.A. VERIFICARA EL RESULTADO ANTES DE REPETIR.':t;}
-function armaResetRTIdentity(){armaSession={user:'',nombre:'',nivel:'',permissions:{},token:''};selectedRT=null;try{document.getElementById('appArea').classList.add('hidden');}catch(e){}}
+function armaResetRTIdentity(){rtOpenSequence++;armaSession={user:'',nombre:'',nivel:'',permissions:{},token:''};selectedRT=null;rtDetailCache.clear();try{clearViewer();document.getElementById('appArea').classList.add('hidden');}catch(e){}}
 function armaSessionCacheForToken(token){try{const raw=localStorage.getItem('ARMA_SESSION_CACHE')||'';if(!raw)return null;const c=JSON.parse(raw);if(!c||!c.token||String(c.token)!==String(token))return null;return c;}catch(e){return null;}}
 function armaEnsureCurrentToken(){const current=armaCurrentToken();if(armaSession.token&&current&&String(armaSession.token)!==String(current)){armaResetRTIdentity();}return current;}
 function startSessionKeepAlive(){if(window.ARMA_RT_KEEPALIVE)return;window.ARMA_RT_KEEPALIVE=setInterval(function(){const t=armaEnsureCurrentToken();if(t)api('validateSession',{token:t},null,30000).then(function(x){if(!x||x.ok===false)validateSession();}).catch(function(){});},600000);}
@@ -592,7 +667,7 @@ let ARMA_RTB312_GEN=0;
 function rtb31CacheKey(){let u=normTxt(armaSession.user||'');let t=armaCurrentToken();return 'ARMA_RTB312_R18_'+(u||t.slice(-12));}
 function readRTListCache(){try{let raw=localStorage.getItem(rtb31CacheKey())||'';if(!raw)return null;let c=JSON.parse(raw);if(!c||!Array.isArray(c.rows)||Date.now()-Number(c.ts||0)>600000)return null;ARMA_RTB312_GEN=Number(c.generation||0);return c;}catch(e){return null;}}
 function writeRTListCacheData(data){try{if(!data||!data.ok)return;localStorage.setItem(rtb31CacheKey(),JSON.stringify({ts:Date.now(),generation:Number(data.bitacoraGeneration||ARMA_RTB312_GEN||0),rows:data.rows||[],recent48Rows:Array.isArray(data.recent48Rows)?data.recent48Rows:[],page:Number(data.page||1),hasMore:data.hasMore===true,total:Number(data.total||0)}));}catch(e){}}
-function rtb312ApplyGeneration(data){let g=Number(data&&data.bitacoraGeneration||0);if(!g)return;if(ARMA_RTB312_GEN&&g!==ARMA_RTB312_GEN){rtDetailCache.clear();selectedRT=null;}ARMA_RTB312_GEN=g;}
+function rtb312ApplyGeneration(data){let g=Number(data&&data.bitacoraGeneration||0);if(!g)return;if(ARMA_RTB312_GEN&&g!==ARMA_RTB312_GEN){rtDetailCache.clear();clearViewer();}ARMA_RTB312_GEN=g;}
 const ARMA_RTB312_BaseApplyRTListData=applyRTListData;
 applyRTListData=function(data){rtb312ApplyGeneration(data);return ARMA_RTB312_BaseApplyRTListData(data);};
 function prefetchRT(id){return Promise.resolve(null);}
@@ -602,7 +677,26 @@ function rtb312ParticipantCount(rt){let n=Number(val(rt,['CANT_TECNICOS_APOYO'])
 function renderRows(rows){rows=asArr(rows);let tb=document.getElementById('rtRows');if(!rows.length){tb.innerHTML='<tr><td colspan="6">SIN REGISTROS DISPONIBLES</td></tr>';return;}tb.innerHTML=rows.map(function(r){let id=val(r,['ID_INT','ID_RT','BT','ID']);let estado=String(val(r,['ESTADO_RT','ESTADO'])||'').toUpperCase();let cls=estado==='RTCT'?'green':(estado==='RTD'?'red':'gray');return '<tr data-id="'+esc(id)+'"><td><strong>'+esc(id)+'</strong></td><td>'+esc(val(r,['NUMERO_RT','NUM_REGISTRO_RT','NUM_REGISTRO','RT']))+'</td><td>'+esc(formatDateTimeRT(val(r,['FECHA_HORA_REPORTE','FECHA_INTERVENCION','FECHA'])))+'</td><td>'+esc(val(r,['EQUIPO','EQUIPO_INTERVENIDO','NOMBRE_EQUIPO']))+'</td><td>'+esc(val(r,['PRIORIDAD']))+'</td><td><span class="badge '+cls+'">'+esc(rtb312StateLabel(estado))+'</span></td></tr>';}).join('');tb.querySelectorAll('tr[data-id]').forEach(function(tr){tr.addEventListener('click',function(){tb.querySelectorAll('tr').forEach(function(x){x.classList.remove('selected');});this.classList.add('selected');openRT(this.getAttribute('data-id'));});});}
 function resumen48Row(r){let id=val(r,['ID_RT','BT','CONSECUTIVO_BT']);return '<article class="resumen48-card">'+resumen48Item('BT / MAQUINA',(id?id+' // ':'')+String(val(r,['EQUIPO','EQUIPO_INTERVENIDO','NOMBRE_EQUIPO'])||''))+resumen48Item('FECHA REPORTE',formatDateTimeRT(val(r,['FECHA_HORA_REPORTE','FECHA_INTERVENCION','FECHA'])))+resumen48Item('ESTADO',rtb312StateLabel(val(r,['ESTADO_RT','ESTADO'])))+resumen48Item('REPORTA',val(r,['PERSONAS_REPORTAN','QUIEN_REPORTA','REPORTA']))+resumen48Item('TECNICOS DE APOYO',rtb312SupportText(r))+resumen48Item('FALLA',val(r,['DESCRIPCION_FALLA_NECESIDAD','FALLA_NECESIDAD','FALLA']))+resumen48Item('INTERVENCION',val(r,['INTERVENCION_REALIZADA','INTERVENCION']))+resumen48Item('PENDIENTES',val(r,['PENDIENTES']))+'</article>';}
 function renderRTData(rt){let box=document.getElementById('rtDataBox')||document.getElementById('rtData');let ds=document.getElementById('rtDataStatus');if(!box)return;if(!rt){box.className='rt-empty';box.textContent='SELECCIONE UNA RT PARA VER AQUI LA INFORMACION DE LA FILA ARMA_DATA.';if(ds)ds.textContent='SELECCIONE UNA RT';syncRtDetailHeights();return;}let id=val(rt,['ID_INT','ID_RT','BT','CONSECUTIVO_BT']);let state=rtb312StateLabel(val(rt,['ESTADO_RT','ESTADO']));if(ds)ds.textContent=state+' // '+id;let a='<div class="rt-info-grid">';a+=rtInfoBlock('BT',id,false)+rtInfoBlock('NUMERO RT',val(rt,['NUMERO_RT','NUM_REGISTRO_RT','NUM_REGISTRO','RT']),false)+rtInfoBlock('ESTADO',state,false)+rtInfoBlock('PRIORIDAD',val(rt,['PRIORIDAD']),false)+rtInfoBlock('FECHA REPORTE',formatDateTimeRT(val(rt,['FECHA_HORA_REPORTE','MARCA_TEMPORAL','FECHA'])),false)+rtInfoBlock('PLANTA',val(rt,['PLANTA']),false)+rtInfoBlock('REPORTA',val(rt,['PERSONAS_REPORTAN','QUIEN_REPORTA','REPORTA']),false)+rtInfoBlock('TECNICOS DE APOYO',rtb312SupportText(rt),false)+rtInfoBlock('PARTICIPANTES',rtb312ParticipantCount(rt),false)+rtInfoBlock('TIPO TRABAJO',val(rt,['TIPO_TRABAJO']),false);a+='</div>';let b='<div class="rt-info-grid">';b+=rtInfoBlock('EQUIPO',val(rt,['EQUIPO_INTERVENIDO','EQUIPO']),false)+rtInfoBlock('SUBSISTEMA',val(rt,['SUBSISTEMA_INTERVENIDO','SUBSISTEMA']),false)+rtInfoBlock('INICIO',formatDateTimeRT(val(rt,['FECHA_HORA_INICIO','INICIO_INTERVENCION'])),false)+rtInfoBlock('FIN',formatDateTimeRT(val(rt,['FECHA_HORA_FIN','FIN_INTERVENCION'])),false)+rtInfoBlock('DURACION',formatDurationRT(rt),false)+rtInfoBlock('ESTADO PDF',val(rt,['ESTADO_PDF'])||'SIN INFORMACION',false);b+='</div>';let c=rtInfoBlock('FALLA / NECESIDAD',val(rt,['DESCRIPCION_FALLA_NECESIDAD','FALLA_NECESIDAD','DESCRIPCION']),true)+rtInfoBlock('INTERVENCION REALIZADA',val(rt,['INTERVENCION_REALIZADA','INTERVENCION']),true)+rtInfoBlock('REPUESTOS USADOS',val(rt,['REPUESTOS_USADOS','REPUESTOS']),true)+rtInfoBlock('PENDIENTES',val(rt,['PENDIENTES']),true)+rtInfoBlock('CIERRE / OBSERVACIONES',val(rt,['OBSERVACIONES_CIERRE','OBSERVACIONES']),true);box.className='rt-info';box.innerHTML=rtDataSection('IDENTIFICACION Y PARTICIPANTES',a)+rtDataSection('INTERVENCION Y TIEMPOS',b)+rtDataSection('RESULTADO TECNICO',c);syncRtDetailHeights();}
-async function openRT(id){let st=document.getElementById('detailStatus');let preview=ARMA_RTB31_ROWS.find(function(r){return String(val(r,['ID_INT','ID_RT','BT','ID'])||'').toUpperCase()===String(id||'').toUpperCase();})||null;if(preview){selectedRT=preview;document.getElementById('detailTitle').textContent=(val(preview,['ID_RT','BT'])||id)+' // '+(val(preview,['NUM_REGISTRO_RT','NUMERO_RT','RT'])||'RT');renderRTData(preview);setViewerFromRT(preview);}if(st){st.className='status detail-loading';st.textContent='CARGANDO DETALLE ACTUAL...';}try{let data=rtCacheGet(id);if(!data)data=await apiSilent('getRT',{idRT:id,idInt:id,ID_INT:id},30000);if(data&&data.ok)rtCachePut(id,data);if(!data||!data.ok){if(st){st.className='status';st.textContent=(data&&data.error)||'ERROR';}return;}selectedRT=rtb311MergeTimeTruth(data.rt||data.row||data.data||data,preview);document.getElementById('detailTitle').textContent=(val(selectedRT,['ID_INT','ID_RT','BT','CONSECUTIVO_BT'])||id)+' // '+(val(selectedRT,['NUMERO_RT','NUM_REGISTRO','NUM_REGISTRO_RT','RT'])||'RT');if(st){st.className='status';st.textContent=rtb312StateLabel(val(selectedRT,['ESTADO_RT','ESTADO']))+' // DATOS LISTOS';}renderRTData(selectedRT);setViewerFromRT(selectedRT);hydratePdfLazy(id,selectedRT,0);}catch(e){if(st){st.className='status';st.textContent='NO FUE POSIBLE CARGAR EL DETALLE';}}}
+async function openRT(id){
+  const seq=++rtOpenSequence,token=String(armaSession.token||'');
+  const current=function(){return !!token&&seq===rtOpenSequence&&String(armaSession.token||'')===token&&armaCurrentToken()===token;};
+  if(!current())return;
+  let st=document.getElementById('detailStatus');
+  let preview=ARMA_RTB31_ROWS.find(function(r){return String(val(r,['ID_INT','ID_RT','BT','ID'])||'').toUpperCase()===String(id||'').toUpperCase();})||null;
+  if(preview){selectedRT=preview;document.getElementById('detailTitle').textContent=(val(preview,['ID_RT','BT'])||id)+' // '+(val(preview,['NUM_REGISTRO_RT','NUMERO_RT','RT'])||'RT');renderRTData(preview);setViewerFromRT(preview);}
+  else{selectedRT=null;rtPdfViewerMessage(document.getElementById('viewer'),'CARGANDO PDF','CONSULTANDO LA RT SELECCIONADA.');renderRTData(null);}
+  if(st){st.className='status detail-loading';st.textContent='CARGANDO DETALLE ACTUAL...';}
+  try{
+    let data=rtCacheGet(id);if(!data)data=await apiSilent('getRT',{idRT:id,idInt:id,ID_INT:id},30000);
+    if(!current())return;
+    if(data&&data.ok)rtCachePut(id,data);
+    if(!data||!data.ok){if(st){st.className='status';st.textContent=(data&&data.error)||'ERROR';}return;}
+    selectedRT=rtb311MergeTimeTruth(data.rt||data.row||data.data||data,preview);
+    document.getElementById('detailTitle').textContent=(val(selectedRT,['ID_INT','ID_RT','BT','CONSECUTIVO_BT'])||id)+' // '+(val(selectedRT,['NUMERO_RT','NUM_REGISTRO','NUM_REGISTRO_RT','RT'])||'RT');
+    if(st){st.className='status';st.textContent=rtb312StateLabel(val(selectedRT,['ESTADO_RT','ESTADO']))+' // DATOS LISTOS';}
+    renderRTData(selectedRT);setViewerFromRT(selectedRT);hydratePdfLazy(id,selectedRT,seq);
+  }catch(e){if(current()&&st){st.className='status';st.textContent='NO FUE POSIBLE CARGAR EL DETALLE';}}
+}
 // === RT BITACORA V31.3 RTD SELF EDIT + AUDIT ===
 const ARMA_RTB313_VERSION='V31_3_RTD_SELF_EDIT_AUDIT_20261013';
 let ARMA_RTB313_EDIT_ORIGINAL=null;
