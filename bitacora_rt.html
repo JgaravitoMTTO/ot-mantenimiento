@@ -1,5 +1,5 @@
 ﻿<!doctype html>
-<!-- ARMA RT MODULE V31_3_RTD_SELF_EDIT_AUDIT_20261013_R079_MOBILE_DIALOG_LAYER_CANDIDATO_R046_PDFJS_RESIDENTE_R111 | BUILD: 2026-12-06 17:50:40 -->
+<!-- ARMA RT MODULE V31_3_RTD_SELF_EDIT_AUDIT_20261013_R079_MOBILE_DIALOG_LAYER_CANDIDATO_R047A_PDFJS_RESIDENTE_RECUPERACION | BUILD: 2026-12-06 18:12:47 -->
 <html lang="es">
 <head>
 <meta charset="utf-8">
@@ -288,7 +288,7 @@ tbody tr:hover{background:#f2f8ff;box-shadow:inset 4px 0 0 #1496df}
         </section>
     </div>
   </section>
-  <footer class="footer"><div class="footer-card"><span>ARMA&trade;</span><span class="footer-sep">//</span><span>REPORTES TECNICOS</span><span class="footer-sep">//</span><span>ARMA DATA EN LINEA</span><span class="footer-sep">//</span><span>GENERADO: 2026-12-06 17:50:40</span></div></footer>
+  <footer class="footer"><div class="footer-card"><span>ARMA&trade;</span><span class="footer-sep">//</span><span>REPORTES TECNICOS</span><span class="footer-sep">//</span><span>ARMA DATA EN LINEA</span><span class="footer-sep">//</span><span>GENERADO: 2026-12-06 18:12:47</span></div></footer>
 </main>
 <script>
 const ARMA_API_URL="https://script.google.com/macros/s/AKfycbyuMMeKzICtFnCnMA3xfmBj9hR1KHklRXytrod5Cj6FVOjjUBrem6bf7JW_Omd68X1FEQ/exec";
@@ -477,7 +477,7 @@ function getPdfUrl(rt){
   return id?'https://drive.google.com/file/d/'+encodeURIComponent(id)+'/preview':'';
 }
 function fitPdfUrl(url){return String(url||'').trim();}
-/* R046 resident renderer; one authorized R111 detail+PDF request. */
+/* R047 resident renderer; independent authorized detail and PDF reads. */
 let armaPdfModulePromise=null,armaPdfController=null,armaPdfAttachPromise=null;
 function armaPdfModule(){if(!armaPdfModulePromise)armaPdfModulePromise=import(new URL('arma-pdf/v1.2/viewer.mjs',location.href).href).catch(e=>{armaPdfModulePromise=null;throw e;});return armaPdfModulePromise;}
 function armaPdfShell(){if(armaPdfController)return Promise.resolve(armaPdfController);if(!armaPdfAttachPromise)armaPdfAttachPromise=armaPdfModule().then(m=>{const v=document.getElementById('viewer');armaPdfController=m.attach(v,{onClear:()=>{rtOpenSequence++;selectedRT=null;renderRTData(null);document.getElementById('detailStatus').textContent='SELECCIONE UNA RT';document.getElementById('detailTitle').textContent='VISOR PDF INTERNO';}});m.warmup().catch(()=>{});return armaPdfController;}).catch(e=>{armaPdfAttachPromise=null;throw e;});return armaPdfAttachPromise;}
@@ -614,25 +614,25 @@ async function openRT(id){
   const current=()=>!!token&&seq===rtOpenSequence&&String(armaSession.token||'')===token&&armaCurrentToken()===token&&canOpenPage();
   if(!current())return;
   armaPdfInternalClose();selectedRT=null;const status=document.getElementById('detailStatus'),v=document.getElementById('viewer');
-  document.getElementById('detailTitle').textContent=id;status.className='status detail-loading';status.textContent='CONSULTANDO RT Y PDF...';
+  document.getElementById('detailTitle').textContent=id;status.className='status detail-loading';status.textContent='CONSULTANDO DETALLE RT...';
   renderRTData(null);rtPdfViewerMessage(v,'CONSULTANDO '+id,'RECUPERANDO DOCUMENTO AUTORIZADO.');
-  const preview=ARMA_RTB31_ROWS.find(r=>String(val(r,['ID_INT','ID_RT','BT','ID'])||'').toUpperCase()===id)||null;
-  function accept(x){if(!current())throw Error('SELECCION O SESION CAMBIO');if(!x||!x.ok||x.version!=='R111_RT_PDF_OPEN_20261206'||x.docId!==id||String(val(x.rt||{},['ID_RT','ID_INT','BT'])||'').toUpperCase()!==id)throw Error(String(x&&x.error||'CONTRATO R111 NO CONFIRMADO'));return x;}
-  function paint(x){if(!current())return;selectedRT=rtb311MergeTimeTruth(x.rt,preview);document.getElementById('detailTitle').textContent=id+' // '+(val(selectedRT,['NUMERO_RT','NUM_REGISTRO','NUM_REGISTRO_RT','RT'])||'RT');status.className='status';status.textContent=rtb312StateLabel(val(selectedRT,['ESTADO_RT','ESTADO']))+' // DATOS LISTOS';renderRTData(selectedRT);}
-  // Start network request immediately, even if the local renderer is still initializing.
-  const dataPromise=apiSilent('rtPdfOpen',{idRT:id},45000).then(accept).then(async x=>{
-    paint(x);
-    if(!x.pdf&&x.pdfError==='PDF_AUSENTE_CONFIRMADO'&&x.canCreateMissing===true){
-      if(!current())throw Error('SELECCION CAMBIO');status.textContent='PDF AUSENTE // CREACION AUTORIZADA...';
-      x=accept(await apiSilent('rtPdfCreateMissing',{idRT:id},90000));paint(x);
-    }
-    if(!x.pdf)throw Error(String(x.pdfError||'PDF NO DISPONIBLE'));
-    const fid=rtPdfSafeId(x.rt.PDF_FILE_ID),drive=rtPdfDriveInfo(fitPdfUrl(getPdfUrl(x.rt)));if(!fid||(drive&&drive.id!==fid))throw Error('REFERENCIA PDF DIVERGENTE');
-    const bytes=armaPdfInternalBytes(x.pdf,{id,fileId:fid});x.pdf.base64='';return bytes;
-  });dataPromise.catch(()=>{});
+  const preview=ARMA_RTB31_ROWS.find(r=>String(val(r,['ID_INT','ID_RT','BT','ID'])||'').trim().toUpperCase()===id)||null;
+  function assertCurrent(){if(!current())throw Error('SELECCION O SESION CAMBIO');}
+  function paint(row){assertCurrent();if(String(val(row,['ID_RT','ID_INT','BT','CONSECUTIVO_BT'])||'').trim().toUpperCase()!==id)throw Error('DETALLE RT DE OTRO DOCUMENTO');selectedRT=rtb311MergeTimeTruth(row,preview);document.getElementById('detailTitle').textContent=id+' // '+(val(selectedRT,['NUMERO_RT','NUM_REGISTRO','NUM_REGISTRO_RT','RT'])||'RT');status.className='status';status.textContent=rtb312StateLabel(val(selectedRT,['ESTADO_RT','ESTADO']))+' // DATOS LISTOS';renderRTData(selectedRT);return row;}
+  function checkedBytes(pdf,row){assertCurrent();const fid=rtPdfSafeId(row.PDF_FILE_ID),drive=rtPdfDriveInfo(fitPdfUrl(getPdfUrl(row)));if(!fid||(drive&&drive.id!==fid))throw Error('REFERENCIA PDF DIVERGENTE');const bytes=armaPdfInternalBytes(pdf,{id,fileId:fid});pdf.base64='';return bytes;}
+  const detail=Promise.resolve().then(()=>apiSilent('getRT',{idRT:id,idInt:id,ID_INT:id},30000)).then(x=>{assertCurrent();if(!x||x.ok!==true)throw Error(String(x&&x.error||'DETALLE RT NO DISPONIBLE'));const row=x.rt||x.row||x.data||x;paint(row);return row;});
+  detail.catch(e=>{if(current()){selectedRT=null;renderRTData(null);status.className='status';status.textContent='DETALLE RT: '+String(e.message||e).slice(0,150);}});
+  const binary=Promise.resolve().then(()=>apiSilent('rtPdfRead',{idRT:id},45000));
+  binary.catch(()=>{});
+  const dataPromise=Promise.all([detail,binary]).then(async ([row,pdf])=>{
+    assertCurrent();
+    if(pdf&&pdf.ok===true){if(pdf.version!=='R110_RT_PDF_READ_20261206')throw Error('CONTRATO R110 NO CONFIRMADO');return checkedBytes(pdf,row);}
+    // Emergency recovery: no document generation; R111 canonical policy stays OFF.
+    throw Error(String(pdf&&pdf.error||'PDF NO DISPONIBLE'));
+  });
+  dataPromise.catch(e=>{if(current()&&selectedRT){status.className='status';status.textContent=rtb312StateLabel(val(selectedRT,['ESTADO_RT','ESTADO']))+' // DATOS LISTOS / PDF: '+String(e.message||e).slice(0,100);}});
   try{const ctrl=await armaPdfShell();if(!current())return;ctrl.open({id,selectionStart:started,isCurrent:current,loadBytes:()=>dataPromise});syncRtDetailHeights();}
   catch(e){if(current())rtPdfViewerMessage(v,'MOTOR PDF NO DISPONIBLE','REVISE RECURSOS V1.2.');}
-  dataPromise.catch(e=>{if(current()){status.className='status';status.textContent=String(e.message||e).slice(0,180);}});
 }
 // In Bitacora the old GENERAR PDF path is intentionally no longer active.
 async function generateSelectedPdf(){if(selectedRT)await openRT(val(selectedRT,['ID_RT','ID_INT','BT']));}
