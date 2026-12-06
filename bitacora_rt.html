@@ -1,5 +1,5 @@
 ﻿<!doctype html>
-<!-- ARMA RT MODULE V31_3_RTD_SELF_EDIT_AUDIT_20261013_R079_MOBILE_DIALOG_LAYER_CANDIDATO_R044_PDFJS_COMUN | BUILD: 2026-12-06 12:00:38 -->
+<!-- ARMA RT MODULE V31_3_RTD_SELF_EDIT_AUDIT_20261013_R079_MOBILE_DIALOG_LAYER_CANDIDATO_R045_PDFJS_COMUN | BUILD: 2026-12-06 12:57:22 -->
 <html lang="es">
 <head>
 <meta charset="utf-8">
@@ -205,7 +205,7 @@ tbody tr:hover{background:#f2f8ff;box-shadow:inset 4px 0 0 #1496df}
 @media(max-width:760px){.ardan-photo-card{height:94vh}.ardan-photo-head{padding:8px}.ardan-photo-foot .btn{min-width:70px}.ardan-photo-strip button{width:100%}}
 .ardan-photo-fast{display:block;margin-top:5px;border-radius:7px;padding:3px 6px;width:max-content;max-width:100%;font-size:10px;font-weight:950;letter-spacing:.1px;white-space:normal}.ardan-photo-fast.has-photo{background:#d9fce4;color:#085b2a;border:1px solid #65c989}.ardan-photo-fast.no-photo{color:#667487;background:#f1f5f9}.ardan-photo-fast.unknown{color:#856b16;background:#fff6d7}.ardan-photo-strip .ardan-photo-info{font-size:14px!important}.ardan-photo-strip:has(#ardanPhotoBtn:not(:disabled)){border-left-color:#17a957;background:#edfff4}
 </style>
-<link rel="stylesheet" href="arma-pdf/v1/viewer.css">
+<link rel="stylesheet" href="arma-pdf/v1.1/viewer.css">
 </head>
 <body>
 <div id="armaLoader" class="arma-loader hidden"><div class="arma-loader-box"><div class="arma-spinner"></div><h2 id="armaLoaderText">CARGANDO...</h2><p>ARMA ESTA CONSULTANDO DATOS EN LINEA. ESPERE UN MOMENTO.</p></div></div>
@@ -286,7 +286,7 @@ tbody tr:hover{background:#f2f8ff;box-shadow:inset 4px 0 0 #1496df}
         </section>
     </div>
   </section>
-  <footer class="footer"><div class="footer-card"><span>ARMA&trade;</span><span class="footer-sep">//</span><span>REPORTES TECNICOS</span><span class="footer-sep">//</span><span>ARMA DATA EN LINEA</span><span class="footer-sep">//</span><span>GENERADO: 2026-12-06 12:00:38</span></div></footer>
+  <footer class="footer"><div class="footer-card"><span>ARMA&trade;</span><span class="footer-sep">//</span><span>REPORTES TECNICOS</span><span class="footer-sep">//</span><span>ARMA DATA EN LINEA</span><span class="footer-sep">//</span><span>GENERADO: 2026-12-06 12:57:22</span></div></footer>
 </main>
 <script>
 const ARMA_API_URL="https://script.google.com/macros/s/AKfycbyuMMeKzICtFnCnMA3xfmBj9hR1KHklRXytrod5Cj6FVOjjUBrem6bf7JW_Omd68X1FEQ/exec";
@@ -530,8 +530,11 @@ function getPdfUrl(rt){
   return id?'https://drive.google.com/file/d/'+encodeURIComponent(id)+'/preview':'';
 }
 function fitPdfUrl(url){return String(url||'').trim();}
-/* R044: common renderer; RT adapter retains R110 contract. */
+/* R045: common renderer; RT adapter retains R110 contract. */
 let armaPdfInternalActive=null;
+let armaPdfModulePromise=null,armaPdfSelectionStart=null,armaPdfDetailMs=null;
+function armaPdfModule(){if(!armaPdfModulePromise)armaPdfModulePromise=import(new URL('arma-pdf/v1.1/viewer.mjs',location.href).href).catch(e=>{armaPdfModulePromise=null;throw e;});return armaPdfModulePromise;}
+function armaPdfWarm(){armaPdfModule().then(m=>m.warmup()).catch(()=>{});}
 function armaPdfInternalClose(){const st=armaPdfInternalActive;armaPdfInternalActive=null;if(st&&st.controller)st.controller.close();}
 function armaPdfInternalCurrent(st){return armaPdfInternalActive===st&&st.seq===rtOpenSequence&&!!st.token&&String(armaSession.token||'')===st.token&&armaCurrentToken()===st.token&&canOpenPage()&&String(val(selectedRT,['ID_INT','ID_RT','BT','CONSECUTIVO_BT'])||'').trim().toUpperCase()===st.id;}
 function armaPdfInternalBytes(res,st){
@@ -556,8 +559,8 @@ async function armaPdfInternalOpen(rt){
   const st={id,token,seq:rtOpenSequence,fileId,key,controller:null};armaPdfInternalActive=st;
   const msg=document.createElement('p');msg.textContent='CARGANDO ARMA PDF VIEWER...';v.append(msg);
   try{
-    const lib=await import(new URL('arma-pdf/v1/viewer.mjs',location.href).href);if(!armaPdfInternalCurrent(st))return;
-    st.controller=lib.mount(v,{id,isCurrent:()=>armaPdfInternalCurrent(st),onClose:()=>{if(armaPdfInternalCurrent(st))rtPdfViewerMessage(v,'VISOR CERRADO','SELECCIONE NUEVAMENTE LA RT.');},loadBytes:async()=>{
+    const lib=await armaPdfModule();if(!armaPdfInternalCurrent(st))return;
+    st.controller=lib.mount(v,{id,selectionStart:armaPdfSelectionStart??performance.now(),detailMs:armaPdfDetailMs,isCurrent:()=>armaPdfInternalCurrent(st),onClose:()=>{if(armaPdfInternalCurrent(st))rtPdfViewerMessage(v,'VISOR CERRADO','SELECCIONE NUEVAMENTE LA RT.');},loadBytes:async()=>{
       const res=await apiSilent('rtPdfRead',{idRT:id},45000);if(!armaPdfInternalCurrent(st))throw Error('SELECCION O SESION CAMBIO');
       if(!res||res.ok!==true)throw Error(String(res&&res.error||'PDF_LECTURA_NO_DISPONIBLE'));
       if(res.version!=='R110_RT_PDF_READ_20261206'||res.readOnly!==true)throw Error('CONTRATO BACKEND NO CONFIRMADO');
@@ -688,7 +691,7 @@ renderRTData(preview);setViewerFromRT(preview);}if(st){st.className='status deta
 async function validateSession(){clearLegacyRTCache();const token=armaEnsureCurrentToken();if(!token){showLoginWall('NO HAY TOKEN ACTIVO. INGRESE DESDE MAIN.');return;}let painted=false;try{const cachedSession=armaSessionCacheForToken(token);if(cachedSession){setSessionData(cachedSession,token);let c=readRTListCache();if(c){startApp({list:{ok:true,rows:c.rows,recent48Rows:c.recent48Rows,page:1,hasMore:c.hasMore,total:c.total,performance:{source:'CLIENT_CACHE'}}});
 painted=true;ARMA_RTB31_BOOT_READY=true;}}}catch(e){}if(!painted)rtb31BootStart();try{const data=await apiSilent('rtBootstrap',{token:token,pageMode:'BITACORA',filters:Object.assign(buildFilters(),{PAGE:1,PAGE_SIZE:RT_PAGE_SIZE})},30000);if(!data||data.ok===false){rtb31BootDone();if(!painted)showLoginWall([data&&data.error,data&&data.stage,data&&data.detail].filter(Boolean).join(' // ')||'BACKEND RECHAZO LA SESION RT');
 return;}setSessionData(data.session||{},token);startApp(data);rtb31BootDone();}catch(e){rtb31BootDone();if(!painted)showLoginWall(apiErrorText(e));else document.getElementById('listStatus').textContent='DATOS PRECARGADOS // ACTUALIZACION PENDIENTE';}}
-document.addEventListener("DOMContentLoaded",function(){clearLegacyRTCache();validateSession();});
+document.addEventListener("DOMContentLoaded",function(){clearLegacyRTCache();validateSession();setTimeout(armaPdfWarm,0);});
 // === RT BITACORA V31.2 TRUTH + MULTITECH + GENERATION ===
 let ARMA_RTB312_GEN=0;
 function rtb31CacheKey(){let u=normTxt(armaSession.user||'');let t=armaCurrentToken();return 'ARMA_RTB312_R18_'+(u||t.slice(-12));}
@@ -707,6 +710,7 @@ function renderRTData(rt){let box=document.getElementById('rtDataBox')||document
 async function openRT(id){
   armaPdfInternalClose();
   const seq=++rtOpenSequence,token=String(armaSession.token||'');
+  armaPdfSelectionStart=performance.now();armaPdfDetailMs=null;
   const current=function(){return !!token&&seq===rtOpenSequence&&String(armaSession.token||'')===token&&armaCurrentToken()===token;};
   if(!current())return;
   let st=document.getElementById('detailStatus');
@@ -722,7 +726,7 @@ async function openRT(id){
     selectedRT=rtb311MergeTimeTruth(data.rt||data.row||data.data||data,preview);
     document.getElementById('detailTitle').textContent=(val(selectedRT,['ID_INT','ID_RT','BT','CONSECUTIVO_BT'])||id)+' // '+(val(selectedRT,['NUMERO_RT','NUM_REGISTRO','NUM_REGISTRO_RT','RT'])||'RT');
     if(st){st.className='status';st.textContent=rtb312StateLabel(val(selectedRT,['ESTADO_RT','ESTADO']))+' // DATOS LISTOS';}
-    renderRTData(selectedRT);setViewerFromRT(selectedRT);
+    armaPdfDetailMs=performance.now()-armaPdfSelectionStart;renderRTData(selectedRT);setViewerFromRT(selectedRT);
   }catch(e){if(current()&&st){st.className='status';st.textContent='NO FUE POSIBLE CARGAR EL DETALLE';}}
 }
 // === RT BITACORA V31.3 RTD SELF EDIT + AUDIT ===
