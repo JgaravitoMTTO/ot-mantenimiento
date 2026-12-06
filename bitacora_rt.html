@@ -1,5 +1,5 @@
 ﻿<!doctype html>
-<!-- ARMA RT MODULE V31_3_RTD_SELF_EDIT_AUDIT_20261013_R079_MOBILE_DIALOG_LAYER_CANDIDATO_R042_PDFJS_CANDIDATO | BUILD: 2026-12-06 09:11:25 -->
+<!-- ARMA RT MODULE V31_3_RTD_SELF_EDIT_AUDIT_20261013_R079_MOBILE_DIALOG_LAYER_CANDIDATO_R043_PDF_BINARIO_CANDIDATO | BUILD: 2026-12-06 09:39:08 -->
 <html lang="es">
 <head>
 <meta charset="utf-8">
@@ -180,7 +180,7 @@ tbody tr:hover{background:#f2f8ff;box-shadow:inset 4px 0 0 #1496df}
 .viewer{min-height:820px;background:linear-gradient(180deg,#f8fbff,#f3f8fc)}
 @media(max-width:1200px){.detail-grid{grid-template-columns:1fr}.filters{grid-template-columns:repeat(3,1fr)}#detailPanel{position:static;order:2}#rtDataPanel{order:1}}
 @media(max-width:760px){html{zoom:100%}.main{padding:8px}.filters{grid-template-columns:1fr}.filters input,.filters select,.filters .btn{min-height:54px;font-size:16px}.detail-grid{gap:10px}.rt-info-grid{grid-template-columns:1fr}.rt-info-block{min-height:64px}.rt-info-block strong{font-size:15px}.rt-info-block.full strong{font-size:14px}.resumen48-item{grid-template-columns:1fr;gap:4px}.resumen48-item strong{font-size:16px}.viewer{min-height:62vh}}
-/* R042: internal PDF viewer, on demand, same-origin engine. */
+/* R043: visor binario autorizado, motor nativo. */
 .rt-pdf-internal-btn{background:#004b9b!important;color:#fff!important;font-weight:900!important}
 @media(max-width:900px){.viewer.rt-pdf-active{display:flex;flex-direction:column;align-items:stretch}.viewer.rt-pdf-active iframe{flex:1 0 auto;min-height:65vh}.rt-pdf-actions{display:flex;justify-content:center;padding:8px}.rt-pdf-actions>a,.rt-pdf-actions>button:not(.rt-pdf-internal-btn),.rt-pdf-actions>small{display:none}}
 #armaPdfInternalDialog{width:min(1160px,96vw);max-width:96vw;height:min(920px,94vh);max-height:94vh;border:0;padding:0;border-radius:16px;background:#fff;color:#002b66;overflow:hidden}
@@ -189,7 +189,7 @@ tbody tr:hover{background:#f2f8ff;box-shadow:inset 4px 0 0 #1496df}
 .arma-pdf-head,.arma-pdf-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px;background:#eef5fc;border-bottom:1px solid #bcd7f5}
 .arma-pdf-head strong{flex:1}.arma-pdf-controls button{min-width:42px}.arma-pdf-status{padding:9px;text-align:center;font-weight:800;font-size:12px}
 .arma-pdf-paper{flex:1;min-height:0;overflow:auto;background:#475569;text-align:center;padding:10px;overscroll-behavior:contain}
-.arma-pdf-paper canvas{display:block;background:white;margin:0 auto;max-width:none}
+.arma-pdf-paper iframe{display:block;width:100%;height:100%;min-height:50vh;border:0;background:white}.arma-pdf-controls a{display:inline-flex;text-decoration:none;align-items:center;justify-content:center}
 .ardan-photo-strip{margin:12px 0;border:1px solid #bad8ee;border-left:5px solid #008acb;border-radius:13px;background:#f3faff;padding:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .ardan-photo-strip .ardan-photo-info{font-size:12px;font-weight:900;color:#003b79;flex:1;min-width:180px}
 .ardan-photo-strip button{min-width:190px}
@@ -285,7 +285,7 @@ tbody tr:hover{background:#f2f8ff;box-shadow:inset 4px 0 0 #1496df}
         </section>
     </div>
   </section>
-  <footer class="footer"><div class="footer-card"><span>ARMA&trade;</span><span class="footer-sep">//</span><span>REPORTES TECNICOS</span><span class="footer-sep">//</span><span>ARMA DATA EN LINEA</span><span class="footer-sep">//</span><span>GENERADO: 2026-12-06 09:11:25</span></div></footer>
+  <footer class="footer"><div class="footer-card"><span>ARMA&trade;</span><span class="footer-sep">//</span><span>REPORTES TECNICOS</span><span class="footer-sep">//</span><span>ARMA DATA EN LINEA</span><span class="footer-sep">//</span><span>GENERADO: 2026-12-06 09:39:08</span></div></footer>
 </main>
 <script>
 const ARMA_API_URL="https://script.google.com/macros/s/AKfycbyuMMeKzICtFnCnMA3xfmBj9hR1KHklRXytrod5Cj6FVOjjUBrem6bf7JW_Omd68X1FEQ/exec";
@@ -529,28 +529,17 @@ function getPdfUrl(rt){
   return id?'https://drive.google.com/file/d/'+encodeURIComponent(id)+'/preview':'';
 }
 function fitPdfUrl(url){return String(url||'').trim();}
-/* R042 - candidate. Read-only backend contract rtPdfRead, no Google viewer dependency. */
-let armaPdfInternalActive=null,armaPdfEnginePromise=null;
+/* R043: lectura autorizada y visor PDF nativo; sin biblioteca externa. */
+let armaPdfInternalActive=null;
 function armaPdfInternalClose(){
-  const st=armaPdfInternalActive;armaPdfInternalActive=null;
-  if(!st)return;
-  if(st.renderTask){try{st.renderTask.cancel();}catch(e){}}
-  if(st.loadingTask){try{Promise.resolve(st.loadingTask.destroy()).catch(function(){});}catch(e){}}
+  const st=armaPdfInternalActive;armaPdfInternalActive=null;if(!st)return;
   try{if(st.dialog.open)st.dialog.close();st.dialog.remove();}catch(e){}
+  if(st.url)URL.revokeObjectURL(st.url);
 }
 function armaPdfInternalCurrent(st){
   return armaPdfInternalActive===st&&st.dialog.open&&st.seq===rtOpenSequence&&!!st.token&&
     String(armaSession.token||'')===st.token&&armaCurrentToken()===st.token&&
     String(val(selectedRT,['ID_INT','ID_RT','BT','CONSECUTIVO_BT'])||'').trim().toUpperCase()===st.id;
-}
-function armaPdfInternalEngine(){
-  if(!armaPdfEnginePromise){
-    const base=new URL('./vendor/pdfjs/',location.href);
-    armaPdfEnginePromise=import(new URL('build/pdf.mjs',base).href).then(function(lib){
-      lib.GlobalWorkerOptions.workerSrc=new URL('build/pdf.worker.mjs',base).href;
-      return {lib:lib,base:base};
-    }).catch(function(e){armaPdfEnginePromise=null;throw new Error('MOTOR PDF.JS NO INSTALADO O NO DISPONIBLE');});
-  }return armaPdfEnginePromise;
 }
 function armaPdfInternalBytes(res,st){
   if(!res||res.ok!==true)throw new Error('LECTURA PDF NO AUTORIZADA O SERVICIO NO DISPONIBLE');
@@ -561,22 +550,6 @@ function armaPdfInternalBytes(res,st){
   let raw;try{raw=atob(res.base64);}catch(e){throw new Error('CONTENIDO PDF INVALIDO');}
   if(raw.length>10485760||Number(res.size)!==raw.length||!raw.startsWith('%PDF-'))throw new Error('INTEGRIDAD PDF NO CONFIRMADA');
   const bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return bytes;
-}
-async function armaPdfInternalRender(st){
-  if(!armaPdfInternalCurrent(st)||!st.doc||st.rendering)return;
-  st.rendering=true;st.buttons.forEach(function(b){b.disabled=true;});
-  try{
-    const page=await st.doc.getPage(st.page);if(!armaPdfInternalCurrent(st))return;
-    const base=page.getViewport({scale:1}),width=Math.max(180,st.paper.clientWidth-24);
-    const scale=Math.min(3,width/base.width*st.zoom),vp=page.getViewport({scale:scale});
-    const ratio=Math.min(window.devicePixelRatio||1,2,Math.sqrt(6000000/(vp.width*vp.height)));
-    st.canvas.width=Math.max(1,Math.floor(vp.width*ratio));st.canvas.height=Math.max(1,Math.floor(vp.height*ratio));
-    st.canvas.style.width=Math.ceil(vp.width)+'px';st.canvas.style.height=Math.ceil(vp.height)+'px';
-    st.renderTask=page.render({canvas:st.canvas,canvasContext:st.canvas.getContext('2d'),viewport:vp,transform:[ratio,0,0,ratio,0,0]});
-    await st.renderTask.promise;if(!armaPdfInternalCurrent(st))return;
-    st.status.textContent='PAGINA '+st.page+' DE '+st.doc.numPages+' // ZOOM '+Math.round(st.zoom*100)+'%';
-  }catch(e){if(armaPdfInternalCurrent(st))st.status.textContent='NO FUE POSIBLE RENDERIZAR LA PAGINA';}
-  finally{st.renderTask=null;st.rendering=false;if(armaPdfInternalCurrent(st)){st.buttons.forEach(function(b){b.disabled=false;});st.buttons[0].disabled=st.page<=1;st.buttons[1].disabled=st.page>=st.doc.numPages;}}
 }
 async function armaPdfInternalOpen(rt){
   const id=String(val(rt,['ID_INT','ID_RT','BT','CONSECUTIVO_BT'])||'').trim().toUpperCase(),token=String(armaSession.token||'');
@@ -589,28 +562,26 @@ async function armaPdfInternalOpen(rt){
   const close=document.createElement('button');close.type='button';close.className='btn gray';close.textContent='CERRAR';head.append(title,close);
   const controls=document.createElement('div');controls.className='arma-pdf-controls';
   const status=document.createElement('div');status.className='arma-pdf-status';status.setAttribute('aria-live','polite');status.textContent='CONSULTANDO PDF AUTORIZADO...';
-  const paper=document.createElement('div');paper.className='arma-pdf-paper';const canvas=document.createElement('canvas');paper.append(canvas);
+  const paper=document.createElement('div');paper.className='arma-pdf-paper';
   dlg.append(head,controls,status,paper);document.body.append(dlg);
   const drive=rtPdfDriveInfo(getPdfUrl(rt));
-  const st={dialog:dlg,canvas:canvas,paper:paper,status:status,buttons:[],id:id,token:token,seq:rtOpenSequence,fileId:rtPdfSafeId(val(rt,['PDF_FILE_ID','DRIVE_FILE_ID']))||(drive&&drive.id)||'',page:1,zoom:1,doc:null,rendering:false,renderTask:null,loadingTask:null};
+  const st={dialog:dlg,id:id,token:token,seq:rtOpenSequence,fileId:rtPdfSafeId(val(rt,['PDF_FILE_ID','DRIVE_FILE_ID']))||(drive&&drive.id)||'',url:''};
   armaPdfInternalActive=st;
   close.addEventListener('click',armaPdfInternalClose);dlg.addEventListener('cancel',function(e){e.preventDefault();armaPdfInternalClose();});
   dlg.addEventListener('close',function(){if(armaPdfInternalActive===st)armaPdfInternalClose();});
-  [['ANTERIOR',function(){st.page=Math.max(1,st.page-1);}],['SIGUIENTE',function(){st.page=Math.min(st.doc.numPages,st.page+1);}],['-',function(){st.zoom=Math.max(.5,st.zoom-.25);}],['+',function(){st.zoom=Math.min(2.5,st.zoom+.25);}]].forEach(function(item){
-    const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=item[0];b.disabled=true;
-    b.addEventListener('click',function(){if(!armaPdfInternalCurrent(st)||!st.doc||st.rendering)return;item[1]();armaPdfInternalRender(st);});controls.append(b);st.buttons.push(b);
-  });
   try{dlg.showModal();}catch(e){armaPdfInternalClose();return;}
   if(!armaPdfInternalCurrent(st)){armaPdfInternalClose();return;}
   try{
-    const engine=await armaPdfInternalEngine();if(!armaPdfInternalCurrent(st))return;
     const res=await apiSilent('rtPdfRead',{idRT:id},45000);if(!armaPdfInternalCurrent(st))return;
+    if(!res||res.ok!==true)throw new Error(String(res&&res.error||'PDF_LECTURA_NO_DISPONIBLE'));
     const bytes=armaPdfInternalBytes(res,st);res.base64='';
-    st.status.textContent='ABRIENDO PDF...';
-    st.loadingTask=engine.lib.getDocument({data:bytes,isEvalSupported:false,enableXfa:false,cMapUrl:new URL('cmaps/',engine.base).href,cMapPacked:true,standardFontDataUrl:new URL('standard_fonts/',engine.base).href,wasmUrl:new URL('wasm/',engine.base).href});
-    st.doc=await st.loadingTask.promise;if(!armaPdfInternalCurrent(st))return;
-    await armaPdfInternalRender(st);
-  }catch(e){if(armaPdfInternalCurrent(st))st.status.textContent=String(e&&e.message||'ERROR DE LECTURA PDF').slice(0,220);}
+    st.url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+    const download=document.createElement('a');download.className='btn';download.href=st.url;download.download=id+'.pdf';download.textContent='DESCARGAR PDF';
+    const open=document.createElement('a');open.className='btn';open.href=st.url;open.target='_blank';open.rel='noopener noreferrer';open.textContent='ABRIR PDF LOCAL';
+    [download,open].forEach(function(a){a.addEventListener('click',function(e){if(!armaPdfInternalCurrent(st))e.preventDefault();});});controls.append(download,open);
+    const frame=document.createElement('iframe');frame.title='PDF AUTORIZADO '+id;frame.src=st.url;paper.append(frame);
+    status.textContent='PDF RECIBIDO // SI NO SE VISUALIZA, USE ABRIR PDF LOCAL O DESCARGAR.';
+  }catch(e){if(armaPdfInternalCurrent(st))status.textContent=String(e&&e.message||'ERROR DE LECTURA PDF').slice(0,220);}
 }
 function rtPdfViewerMessage(v,title,message){
   armaPdfInternalClose();
