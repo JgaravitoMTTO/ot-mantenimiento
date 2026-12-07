@@ -309,6 +309,7 @@ input,select,textarea{border:1px solid #c7ddee;border-radius:11px;min-height:42p
 .media-modal-toolbar{border-bottom:4px solid #0d8ed1}.catalog-modal-card,.media-modal-card{border-radius:18px}.footer{border-left:5px solid #47b636}
 @media(max-width:900px){html{zoom:100%}.top-global{position:relative;height:auto;min-height:90px;flex-wrap:wrap;gap:10px}.action-row{position:static!important;grid-template-columns:repeat(2,minmax(0,1fr))}.asset-summary-panel{position:static!important}.workspace{grid-template-columns:1fr}}
 @media(max-width:700px){.top-global{padding:10px}.brand{gap:10px}.main{padding:9px}.hero{padding:15px}.hero h2{font-size:23px}.action-row{grid-template-columns:1fr}.action-card{min-height:62px}.panel{padding:12px}.detail-head{grid-template-columns:1fr!important}.selected-name{font-size:24px!important}.btn,button,input,select,textarea{min-height:48px;font-size:16px!important}}
+.photo-box[data-foto-status]{position:relative}.photo-box[data-foto-status]:after{content:attr(data-foto-status);position:absolute;bottom:0;left:0;right:0;background:#fff;color:#003b7a;font-size:11px;text-align:center;padding:4px;pointer-events:none}
 </style>
 </head>
 <body>
@@ -342,7 +343,7 @@ input,select,textarea{border:1px solid #c7ddee;border-radius:11px;min-height:42p
       <span id="editStatus" class="status-small"></span>
     </div>
     <div class="detail-head">
-      <div id="assetPhotoBox" class="photo-box" role="button" tabindex="0" title="VER FOTO"><img id="assetPhoto" alt="FOTO DEL ACTIVO" src="https://drive.google.com/thumbnail?id=1jMGf3MQmWRTkoEuTcYka31pYpTX9RGxG&sz=w1000"></div>
+      <div id="assetPhotoBox" class="photo-box" role="button" tabindex="0" title="VER FOTO"><img id="assetPhoto" alt="FOTO DEL ACTIVO" src="logo_pelex.bmp"></div>
       <div class="detail-text">
         <div id="selectedName" class="selected-name">NO_ASSET</div>
         <div id="selectedSub" class="selected-sub asset-lines">SELECCIONE UN ACTIVO DEL ARBOL O CREE UNO NUEVO.</div>
@@ -525,7 +526,7 @@ input,select,textarea{border:1px solid #c7ddee;border-radius:11px;min-height:42p
     </section>
   </section>
 
-  <div class="footer">ARMA&trade; // MEL EQUIPOS // ARMA DATA EN LINEA // GENERADO: 2026-11-21 23:00:23</div>
+  <div class="footer">ARMA&trade; // MEL EQUIPOS // ARMA DATA EN LINEA // GENERADO: 2026-12-06 19:21:04</div>
 </main>
 
 <div id="loader" class="loader hidden"><div class="loader-card"><div class="spinner"></div><strong id="loaderText">CARGANDO...</strong></div></div>
@@ -583,7 +584,7 @@ input,select,textarea{border:1px solid #c7ddee;border-radius:11px;min-height:42p
 <script>
 const ARMA_API_URL = "https://script.google.com/macros/s/AKfycbyuMMeKzICtFnCnMA3xfmBj9hR1KHklRXytrod5Cj6FVOjjUBrem6bf7JW_Omd68X1FEQ/exec";
 const ARMA_SESSION_CACHE_KEY = "ARMA_SESSION_CACHE";
-const DEFAULT_PHOTO = "https://drive.google.com/thumbnail?id=1jMGf3MQmWRTkoEuTcYka31pYpTX9RGxG&sz=w1000";
+const DEFAULT_PHOTO = "logo_pelex.bmp";
 let armaSession = null;
 let melRows = [];
 let melCatalogos = {};
@@ -955,7 +956,7 @@ document.addEventListener("keydown", function(e) {
   document.getElementById(id).addEventListener("keydown", function(e) { if (e.key === "Enter") loadMEL(); });
 });
 // === MEL v3: imagen por defecto, TreeView real y tarjeta superior independiente ===
-const MEL_DEFAULT_PHOTO = 'https://drive.google.com/thumbnail?id=1jMGf3MQmWRTkoEuTcYka31pYpTX9RGxG&sz=w1000';
+const MEL_DEFAULT_PHOTO = 'logo_pelex.bmp';
 let melTreeOpen = new Set();
 function melAssetKey(r){ return String((r && (r.ID_ACTIVO || r.CODIGO_TAG)) || '').trim(); }
 function melParentKey(r){ return String((r && (r.PADRE || r.ID_PADRE || r.PADRE_ID || r.ACTIVO_PADRE)) || '').trim(); }
@@ -1053,6 +1054,7 @@ function syncMediaModalState() {
 function closeMediaModal(id) {
   const modal = document.getElementById(id);
   if (!modal) return;
+  if(id==='photoModal')document.getElementById('photoModalImage').removeAttribute('src');
   modal.classList.add("hidden");
   modal.setAttribute("aria-hidden", "true");
   syncMediaModalState();
@@ -1727,17 +1729,7 @@ function setForm(row, path) {
   melSelectedPath = path || melSelectedPath || [];
   renderAssetSummary(row);
   updateSummaryActionState(row);
-  const img = document.getElementById('assetPhoto');
-  img.onerror = function() {
-    this.onerror = null;
-    this.src = MEL_DEFAULT_PHOTO;
-  };
-  img.src = melImageUrl(row && (
-    row.DIR_FOTOGRAFIA ||
-    row.FOTO_URL ||
-    row.UBICACION_FOTOGRAFIA ||
-    row.UBICACION_FOTOGRAFICA
-  ));
+  melR112Foto(row);
   document.getElementById('photoFile').value = '';
   document.getElementById('photoFileName').textContent =
     'SIN ARCHIVO SELECCIONADO';
@@ -2222,6 +2214,59 @@ document.getElementById('melR086CreateBtn').addEventListener('click',melR087Abri
 document.getElementById('melR086MoveBtn').addEventListener('click',melR086Move);
 document.getElementById('melR086FailBtn').addEventListener('click',melR086Failure);
 const melR087BaseInit=init;init=async function(){await melR087BaseInit();const id=new URLSearchParams(location.search).get('armaid');if(id)await selectAsset(id,true);};
+/* ARMA R112 FOTO READ V1 - no PDF.js, no almacenamiento persistente. */
+let armaFotoSeq=0,armaFotoCtl=null;
+function armaFotoReset(){
+  armaFotoSeq++;
+  if(armaFotoCtl){armaFotoCtl.abort();armaFotoCtl=null;}
+  return armaFotoSeq;
+}
+function armaFotoId(ref){
+  const m=String(ref||'').trim().match(/^https:\/\/drive\.google\.com\/(?:thumbnail|open|uc)\?id=([A-Za-z0-9_-]{10,150})(?:&[^\s#]*)?$/i)||String(ref||'').trim().match(/^https:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{10,150})(?:\/[^\s?#]*)?(?:\?[^\s#]*)?$/i);
+  return m?m[1]:'';
+}
+async function armaFotoLoad(tipo,id,ref,paint,fail){
+  const seq=armaFotoReset(),token=String(armaSession&&armaSession.token||'');
+  id=String(id||'').trim().toUpperCase();ref=String(ref||'').trim();
+  if(!id||!ref||!token)return;
+  const fileId=armaFotoId(ref);
+  if(!fileId){fail('REFERENCIA NO ADMITIDA');return;}
+  const ctl=new AbortController();armaFotoCtl=ctl;
+  const timer=setTimeout(()=>ctl.abort(),25000);
+  const current=()=>seq===armaFotoSeq&&token===String(armaSession&&armaSession.token||'');
+  try{
+    const response=await fetch(ARMA_API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'armaFotoRead',token:token,tipo:tipo,id:id}),signal:ctl.signal});
+    if(!response.ok)throw Error('HTTP '+response.status);
+    const r=await response.json();
+    if(!current())return;
+    if(!r.ok)throw Error(String(r.error||'FOTO NO DISPONIBLE'));
+    if(r.version!=='R112_FOTO_READ_V1'||r.tipo!==tipo||r.id!==id||r.readOnly!==true||r.ref!==ref||r.fileId!==fileId)throw Error('IDENTIDAD NO CONFIRMADA');
+    if(!['image/jpeg','image/png','image/webp'].includes(r.mime)||!Number.isInteger(r.size)||r.size<4||r.size>5*1024*1024||typeof r.base64!=='string'||r.base64.length!==4*Math.ceil(r.size/3)||!/^[A-Za-z0-9+/]+={0,2}$/.test(r.base64))throw Error('BINARIO NO VALIDO');
+    const data='data:'+r.mime+';base64,'+r.base64;
+    // Decode before display; stale callbacks never replace current selection.
+    const probe=new Image();
+    probe.onload=()=>{if(current())paint(data);};
+    probe.onerror=()=>{if(current())fail('IMAGEN NO DECODIFICABLE');};
+    probe.src=data;
+  }catch(e){if(current())fail(e.name==='AbortError'?'TIEMPO DE LECTURA AGOTADO':String(e.message||'FOTO NO DISPONIBLE'));}
+  finally{clearTimeout(timer);if(armaFotoCtl===ctl)armaFotoCtl=null;}
+}
+
+function melR112Foto(row){
+  const img=document.getElementById('assetPhoto'),modal=document.getElementById('photoModalImage');
+  img.onerror=null;img.parentElement.removeAttribute('data-foto-status');
+  if(modal)modal.removeAttribute('src');
+  img.src='logo_pelex.bmp';img.alt='IMAGEN GENERICA PELEX';img.title='IMAGEN GENERICA';
+  const id=row&&row.ID_ACTIVO,ref=row&&(row.DIR_FOTOGRAFIA||row.FOTO_URL||row.UBICACION_FOTOGRAFIA||row.UBICACION_FOTOGRAFICA);
+  if(!ref||armaFotoId(ref)==='1jMGf3MQmWRTkoEuTcYka31pYpTX9RGxG'){
+    armaFotoReset();return;
+  }
+  img.title='CARGANDO FOTOGRAFIA';img.parentElement.setAttribute('data-foto-status','CARGANDO FOTO');
+  armaFotoLoad('MEL',id,ref,data=>{
+    img.src=data;img.alt='FOTO DEL ACTIVO';img.title='FOTO DEL ACTIVO';img.parentElement.removeAttribute('data-foto-status');
+    if(modal&&!document.getElementById('photoModal').classList.contains('hidden'))modal.src=data;
+  },reason=>{img.title='FOTO NO DISPONIBLE: '+reason;img.alt='IMAGEN GENERICA PELEX';img.parentElement.setAttribute('data-foto-status','FOTO NO DISPONIBLE');});
+}
 init();
 </script>
 </body>
