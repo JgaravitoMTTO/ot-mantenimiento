@@ -7,7 +7,7 @@
 <title>ARMA | HOJA DE VIDA DE EQUIPOS</title>
 <link rel="manifest" href="manifest.webmanifest">
 <script data-arma-pwa-navigation="1" defer src="arma-pwa-navigation.js"></script>
-<!-- ARMA HOJA DE VIDA V04.0 R114 2026-12-06 -->
+<!-- ARMA HOJA DE VIDA V04.1 R115 2026-12-06 -->
 <link rel="stylesheet" href="arma-pdf/v1.2/viewer.css">
 <style>
 :root{
@@ -573,7 +573,7 @@ body.modal-open{overflow:hidden}
           <div class="asset-overview">
             <div id="photoCard" class="photo-card" role="button" tabindex="0" title="CLIC PARA AMPLIAR FOTO">
               <img id="assetPhoto" alt="FOTO DEL EQUIPO">
-              <span class="photo-label">FOTO MEL</span>
+              <span id="photoStatus" class="photo-label">FOTO MEL</span>
               <span class="photo-hint">CLIC PARA AMPLIAR</span>
             </div>
             <div class="identity">
@@ -641,7 +641,7 @@ body.modal-open{overflow:hidden}
             <input id="interventionQ" placeholder="BUSCAR NUMERO, DESCRIPCION, ESTADO O FECHA">
             <a id="cronogramasLink" class="btn toolbar-link" href="cronogramas_mp.html">CRONOGRAMAS MP</a>
             <span class="toolbar-fill" aria-hidden="true"></span>
-            <div id="listCount" class="count-text">0 REGISTROS</div>
+            <div id="listCount" class="count-text">0 REGISTROS</div><button id="historyRetry" type="button" class="btn hidden">REINTENTAR</button>
           </div>
           <div class="table-wrap">
             <table class="table">
@@ -667,7 +667,9 @@ const DEFAULT_PHOTO='logo_pelex.bmp';
 let hvSelection=0,hvPhotoObject='',hvPdfSequence=0,hvPdfController=null,hvPdfAttach=null;
 const LEVELS=['EMPRESA','PLANTA','AREA','SISTEMA','SUBSISTEMA','EQUIPO','SUBEQUIPO','COMPONENTE_MANTENIBLE'];
 let boot=null,session=null,nodes=[],nodeMap={},childrenMap={},roots=[],treeOpen=new Set();
-let selectedId='',interventions=[];
+let selectedId='',interventions=[],hvHistoryState='IDLE',hvHeaderReady=false,hvPhotoQuality='',hvFullObject='',hvPhotoViewSeq=0;
+let hvHistoryRenderSeq=0,hvSelectionAbort=null;
+function hvAbortSelection(){if(hvSelectionAbort){hvSelectionAbort.abort();hvSelectionAbort=null}}
 
 function byId(id){return document.getElementById(id)}
 
@@ -684,15 +686,7 @@ function norm(v){
 
 function level(v){return norm(v).replace(/[\s\-\/]+/g,'_')}
 
-function token(){
-  const t=localStorage.getItem('ARMA_TOKEN')||sessionStorage.getItem('ARMA_TOKEN')||'';
-  if(t)return t;
-  try{
-    const raw=localStorage.getItem('ARMA_SESSION_CACHE');
-    const j=raw?JSON.parse(raw):null;
-    return j&&j.token?j.token:''
-  }catch(e){return''}
-}
+function token(){try{return String(localStorage.getItem('ARMA_TOKEN')||'')}catch(e){return ''}}
 
 function syncSessionHandoff(){
   const t=token();
@@ -732,7 +726,7 @@ function tokenTag(){return token()}
 function hvClearOldCache(){try{localStorage.removeItem('ARMA_HV_BOOT_V03_3');for(let i=sessionStorage.length-1;i>=0;i--){const k=sessionStorage.key(i);if(k&&k.startsWith('ARMA_HV_DETAIL_V03_3_'))sessionStorage.removeItem(k)}}catch(e){}}
 function isAccessDeniedError(err){
   const m=String(err&&err.message||err||'').toUpperCase();
-  return /SIN_PERMISO|SESION_NO_VALIDA|SIN_SESION|USUARIO_INACTIVO|ACTIVO_FUERA_DE_ALCANCE|ACTIVO_NO_EXISTE|HOJA_VIDA_SOLO_PERMITE/.test(m)
+  return /SIN_PERMISO|SESION_NO_VALIDA|SIN_SESION|USUARIO_INACTIVO|ACTIVO_FUERA_DE_ALCANCE|ACTIVO_NO_EXISTE|HOJA_VIDA_SOLO_PERMITE|SESION_EXPIRADA|SESION_INVALIDA/.test(m)
 }
 function isTransientAccessError(err){
   const m=String(err&&err.message||err||'').toUpperCase();
@@ -741,10 +735,11 @@ function isTransientAccessError(err){
 }
 function waitMs(ms){return new Promise(r=>setTimeout(r,ms))}
 
-async function requestOnce(action,data,timeoutMs){
+async function requestOnce(action,data,timeoutMs,parentSignal){
   const t=token();
   if(!t)throw new Error('SIN_SESION_ACTIVA');
   const controller=('AbortController' in window)?new AbortController():null;
+  const abort=()=>{if(controller)controller.abort()};if(parentSignal&&parentSignal.aborted)throw Error('CONSULTA_CANCELADA');if(parentSignal)parentSignal.addEventListener('abort',abort,{once:true});
   const timer=controller?setTimeout(()=>controller.abort(),timeoutMs):0;
   try{
     const r=await fetch(API,{
@@ -765,7 +760,7 @@ async function requestOnce(action,data,timeoutMs){
     if(e&&e.name==='AbortError')throw new Error('TIEMPO_AGOTADO_'+action);
     throw e
   }finally{
-    if(timer)clearTimeout(timer)
+    if(timer)clearTimeout(timer);if(parentSignal)parentSignal.removeEventListener('abort',abort)
   }
 }
 
@@ -781,7 +776,7 @@ async function request(action,data,options){
       try{
         const t0=performance.now();
         const timeoutMs=n===0?Number(options.timeoutMs||25000):Number(options.retryTimeoutMs||35000);
-        const j=await requestOnce(action,data,timeoutMs);
+        const j=await requestOnce(action,data,timeoutMs,options.signal);
         console.info('ARMA_HV_ACCESS',{action,attempt:n+1,clientMs:Math.round(performance.now()-t0),serverMs:j.diagnostics&&j.diagnostics.totalMs||'',contextMs:j.diagnostics&&j.diagnostics.contextMs||'',hierarchyMs:j.diagnostics&&j.diagnostics.hierarchyMs||''});
         return j
       }catch(e){
@@ -923,7 +918,7 @@ const TECH_FIELDS=[
   ['OTROS_REQUERIMIENTOS','OTROS REQUERIMIENTOS','span4']
 ];
 
-function renderAsset(j){
+function renderAsset(j,summaryOnly=false){
   const a=j.asset||{};
   byId('assetName').textContent=val(a.NOMBRE);
   byId('assetTag').textContent='TAG: '+val(a.CODIGO_TAG);
@@ -933,24 +928,25 @@ function renderAsset(j){
   byId('assetRoute').textContent=val(a.RUTA_NOMBRE||a.RUTA_CODIGO);
 
   byId('techGrid').innerHTML=TECH_FIELDS.map(x=>
-    `<div class="tech-item ${x[2]||''}"><span>${esc(x[1])}</span><strong>${esc(val(a[x[0]]))}</strong></div>`
+    `<div class="tech-item ${x[2]||''}"><span>${esc(x[1])}</span><strong>${esc(summaryOnly?'CARGANDO...':val(a[x[0]]))}</strong></div>`
   ).join('');
 
-  const qrText='https://jgaravitomtto.github.io/ot-mantenimiento/main.html?armaqr='+encodeURIComponent('MEL:'+String(a.ID_ACTIVO||''));
-  byId('assetQr').src='https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=8&data='+encodeURIComponent(qrText);
+  const qrText='https://jgaravitomtto.github.io/ot-mantenimiento/main.html?armaqr='+encodeURIComponent('HV:'+String(a.ID_ACTIVO||''));
+  const qr=byId('assetQr'),qrSrc='https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=8&data='+encodeURIComponent(qrText);if(qr.getAttribute('src')!==qrSrc)qr.src=qrSrc;
 
   if(j.indexState)console.info('ARMA_HV_INDEX_STATE',j.indexState)
 }
 
 function renderStats(j){
-  const s=j.stats||{};
-  byId('statTotal').textContent=Number(s.total||0);
-  byId('statOT').textContent=Number(s.ot||0);
-  byId('statBT').textContent=Number(s.bt||0);
-  byId('statOTPct').textContent=Number(s.otPct||0).toFixed(1)+'% DEL TOTAL';
-  byId('statBTPct').textContent=Number(s.btPct||0).toFixed(1)+'% DEL TOTAL';
-  byId('mixOT').style.width=Number(s.otPct||0)+'%';
-  byId('mixBT').style.width=Number(s.btPct||0)+'%'
+  const s=j&&j.stats;
+  const pending=!s;
+  byId('statTotal').textContent=pending?'-':Number(s.total||0);
+  byId('statOT').textContent=pending?'-':Number(s.ot||0);
+  byId('statBT').textContent=pending?'-':Number(s.bt||0);
+  const total=pending?0:Number(s.total),otPct=total?100*Number(s.ot)/total:0,btPct=total?100*Number(s.bt)/total:0;
+  byId('statOTPct').textContent=pending?'PENDIENTE':otPct.toFixed(1)+'% DEL TOTAL';
+  byId('statBTPct').textContent=pending?'PENDIENTE':btPct.toFixed(1)+'% DEL TOTAL';
+  byId('mixOT').style.width=otPct+'%';byId('mixBT').style.width=btPct+'%';
 }
 
 function formatDate(v){
@@ -968,29 +964,43 @@ function filtered(){
   )
 }
 
+function hvInterventionRow(r){
+    const label=r.type==='OT'?'<span class="badge ot">OT</span>':'<span class="badge bt">RT</span>';
+    const action=r.canOpen?`<button class="btn" type="button" data-open-type="${esc(r.type)}" data-open-id="${esc(r.id)}">CONSULTAR</button>`:'<button class="btn" type="button" disabled>SIN PERMISO</button>';
+    return `<tr><td>${esc(formatDate(r.date))}</td><td>${label}</td><td><strong>${esc(r.number)}</strong></td><td class="desc">${esc(r.description)}</td><td><span class="state-pill">${esc(r.state)}</span></td><td>${action}</td></tr>`;
+}
+function hvListStatus(){
+  const rows=filtered(),n=interventions.length;
+  byId('listCount').textContent=hvHistoryState==='DONE'?rows.length+' DE '+n+' REGISTROS AUTORIZADOS':hvHistoryState==='ERROR'?'HISTORIAL NO DISPONIBLE':n?rows.length+' VISIBLES / '+n+' CARGADOS...':'CONSULTANDO HISTORIAL...';
+}
 function renderInterventions(){
-  const rows=filtered();
-  byId('listCount').textContent=rows.length+' DE '+interventions.length+' REGISTROS AUTORIZADOS';
-  if(!rows.length){
-    byId('interventionBody').innerHTML='<tr><td colspan="6" class="no-rows">SIN INTERVENCIONES PARA EL FILTRO ACTUAL.</td></tr>';
-    return
+  const rows=filtered();hvListStatus();
+  byId('interventionBody').innerHTML=rows.length?rows.map(hvInterventionRow).join(''):'<tr><td colspan="6" class="no-rows">'+(hvHistoryState==='DONE'?'SIN INTERVENCIONES PARA EL FILTRO ACTUAL.':hvHistoryState==='ERROR'?'ERROR AL CONSULTAR. USE REINTENTAR.':'CARGANDO HISTORIAL...')+'</td></tr>';
+}
+function hvNextPaint(){return new Promise(resolve=>setTimeout(resolve,0));}
+async function hvProgressHistory(rows,stats,current){
+  const serial=++hvHistoryRenderSeq;
+  hvHistoryState='RENDERING';interventions=[];renderInterventions();
+  const start=performance.now();
+  for(let offset=0;offset<rows.length;offset+=50){
+    if(!current()||serial!==hvHistoryRenderSeq)return;
+    const batch=rows.slice(offset,offset+50),wasEmpty=filtered().length===0;
+    interventions.push(...batch);
+    if(wasEmpty)renderInterventions();else{
+      const type=byId('typeFilter').value,q=norm(byId('interventionQ').value);
+      const visible=batch.filter(r=>(!type||r.type===type)&&(!q||norm([r.number,r.description,r.state,r.date].join('|')).includes(q)));
+      if(visible.length)byId('interventionBody').insertAdjacentHTML('beforeend',visible.map(hvInterventionRow).join(''));
+      hvListStatus();
+    }
+    await hvNextPaint();
   }
-  byId('interventionBody').innerHTML=rows.map(r=>{
-    const label=r.type==='OT'
-      ?'<span class="badge ot">OT</span>'
-      :'<span class="badge bt">RT</span>';
-    const action=r.canOpen
-      ?`<button class="btn" type="button" data-open-type="${r.type}" data-open-id="${esc(r.id)}">CONSULTAR</button>`
-      :'<button class="btn" type="button" disabled>SIN PERMISO</button>';
-    return `<tr><td>${esc(formatDate(r.date))}</td><td>${label}</td><td><strong>${esc(r.number)}</strong></td><td class="desc">${esc(r.description)}</td><td><span class="state-pill">${esc(r.state)}</span></td><td>${action}</td></tr>`
-  }).join('');
-  byId('interventionBody').querySelectorAll('[data-open-id]').forEach(btn=>
-    btn.addEventListener('click',()=>openIntervention(btn.dataset.openType,btn.dataset.openId))
-  )
+  if(!current()||serial!==hvHistoryRenderSeq)return;
+  hvHistoryState='DONE';renderStats({stats});hvListStatus();if(!rows.length)renderInterventions();
+  console.info('ARMA_HV_R115_RENDER',{rows:rows.length,clientMs:Math.round(performance.now()-start)});
 }
 
 function showEmpty(){
-  hvSelection++;closeViewer();closePhotoViewer();hvResetPhoto();
+  hvAbortSelection();hvSelection++;hvHistoryRenderSeq++;hvHeaderReady=false;hvHistoryState='IDLE';closeViewer();closePhotoViewer();hvResetPhoto();
   selectedId='';
   interventions=[];
   byId('assetContent').classList.add('hidden');
@@ -998,48 +1008,57 @@ function showEmpty(){
   renderTree()
 }
 
-function applyDetail(j,id,fromCache){
-  if(selectedId!==id)return false;
-  interventions=j.interventions||[];
-  renderAsset(j);
-  renderStats(j);
-  renderInterventions();
-  byId('emptyState').classList.add('hidden');
-  byId('assetContent').classList.remove('hidden');
-  if(j.diagnostics)console.info('ARMA_HV_V03_DIAGNOSTICS',j.diagnostics);
-  console.info('ARMA_HV_DETAIL_SOURCE',{id:id,source:fromCache?'SESSION_CACHE':'BACKEND_LIVE'});
-  return true
-}
-
 function hvResetPhoto(){
   const photo=byId('assetPhoto');photo.onerror=null;photo.src=DEFAULT_PHOTO;photo.dataset.fullSrc=DEFAULT_PHOTO;
+  hvPhotoQuality='';byId('photoStatus').textContent='FOTO MEL';
   if(hvPhotoObject){URL.revokeObjectURL(hvPhotoObject);hvPhotoObject=''}
+  if(hvFullObject){URL.revokeObjectURL(hvFullObject);hvFullObject=''}
 }
+
 function hvDecode(r,max){
   if(!Number.isInteger(r.size)||r.size<4||r.size>max||typeof r.base64!=='string'||r.base64.length>Math.ceil(max/3)*4)throw Error('BINARIO_INVALIDO');
   const raw=atob(r.base64);if(raw.length!==r.size)throw Error('TAMANO_BINARIO_DIVERGENTE');
   const b=Uint8Array.from(raw,c=>c.charCodeAt(0));return b;
 }
+function hvIsCurrent(id,seq,t){return seq===hvSelection&&selectedId===id&&token()===t;}
 async function hvLoadPhoto(id,seq,t){
-  const current=()=>seq===hvSelection&&selectedId===id&&token()===t;
-  try{const r=await request('hvPhotoR114',{idActivo:id},{attempts:1,timeoutMs:45000,dedupe:false});
-    if(!current()||r.id!==id||r.missing)return;
-    if(!['image/png','image/jpeg','image/webp'].includes(r.mime))throw Error('MIME_FOTO_INVALIDO');
+  const current=()=>hvIsCurrent(id,seq,t);byId('photoStatus').textContent='CARGANDO FOTO...';
+  try{const r=await request('hvPhotoR115',{idActivo:id,quality:'MINIATURA'},{attempts:1,timeoutMs:45000,dedupe:false,signal:hvSelectionAbort?hvSelectionAbort.signal:undefined});
+    if(!current())return;if(r.id!==id)throw Error('FOTO_IDENTIDAD_DIVERGENTE');
+    if(r.missing){hvPhotoQuality='MISSING';byId('photoStatus').textContent='SIN FOTO REGISTRADA';return;}
+    if(!r.readOnly||!['image/png','image/jpeg','image/webp'].includes(r.mime)||!['MINIATURA','ORIGINAL'].includes(r.quality))throw Error('MIME_FOTO_INVALIDO');
     const bytes=hvDecode(r,5*1024*1024);if(!current())return;
-    const u=URL.createObjectURL(new Blob([bytes],{type:r.mime}));hvPhotoObject=u;
-    const img=byId('assetPhoto');img.onerror=()=>{if(current()&&hvPhotoObject===u){hvResetPhoto();toast('FOTOGRAFIA NO DISPONIBLE')}};img.src=u;img.dataset.fullSrc=u;
-  }catch(e){if(current())toast('FOTOGRAFIA NO DISPONIBLE: '+String(e.message||e).slice(0,120))}
+    const u=URL.createObjectURL(new Blob([bytes],{type:r.mime}));hvPhotoObject=u;hvPhotoQuality=r.quality;
+    const img=byId('assetPhoto');img.onerror=()=>{if(current()&&hvPhotoObject===u){hvResetPhoto();byId('photoStatus').textContent='FOTO NO DISPONIBLE'}};img.src=u;img.dataset.fullSrc=u;byId('photoStatus').textContent='FOTO MEL';
+  }catch(e){if(current())byId('photoStatus').textContent='FOTO NO DISPONIBLE'}
+}
+async function hvLoadHistory(id,seq,t){
+  const current=()=>hvIsCurrent(id,seq,t);if(!current()||!hvHeaderReady)return;
+  hvHistoryRenderSeq++;interventions=[];hvHistoryState='LOADING';renderStats(null);renderInterventions();byId('historyRetry').classList.add('hidden');
+  try{const j=await request('hvHistoryR115',{idActivo:id},{attempts:1,timeoutMs:150000,dedupe:false,signal:hvSelectionAbort?hvSelectionAbort.signal:undefined});
+    if(!current())return;
+    if(j.version!=='R115_HV_FAST_20261206'||j.id!==id||j.truncated!==false||!Array.isArray(j.interventions))throw Error('IDENTIDAD_HISTORIAL_DIVERGENTE');
+    const rows=j.interventions,seen=new Set();let ot=0,bt=0;
+    for(const r of rows){if(!r||!['OT','BT'].includes(r.type)||typeof r.id!=='string'||!r.id)throw Error('INTERVENCION_INVALIDA');const key=r.type+'|'+r.id;if(seen.has(key))throw Error('HISTORIAL_DUPLICADO');seen.add(key);if(r.type==='OT')ot++;else bt++;}
+    const s=j.stats||{};if(s.total!==rows.length||s.ot!==ot||s.bt!==bt)throw Error('TOTAL_HISTORIAL_DIVERGENTE');
+    console.info('ARMA_HV_R115_HISTORIAL',j.diagnostics||{});
+    await hvProgressHistory(rows,{total:rows.length,ot,bt},current);
+  }catch(e){if(current()){if(isAccessDeniedError(e)){clearAccessUi();toast('ACCESO NO DISPONIBLE');return;}hvHistoryRenderSeq++;interventions=[];hvHistoryState='ERROR';renderStats(null);renderInterventions();byId('historyRetry').classList.remove('hidden');toast('HISTORIAL NO DISPONIBLE: '+String(e.message||e).slice(0,140));}}
 }
 async function selectAsset(id){
-  const row=nodeMap[id];if(!row||!isEquipment(row)||row.CAN_OPEN===false){toast('SOLO PUEDE CONSULTAR NODOS DE NIVEL EQUIPO.');return}
-  const seq=++hvSelection,t=token();closeViewer();closePhotoViewer();hvResetPhoto();selectedId=id;interventions=[];renderTree();byId('assetContent').classList.add('hidden');byId('emptyState').classList.remove('hidden');showLoad('CARGANDO HOJA DE VIDA DEL EQUIPO...');
-  const current=()=>seq===hvSelection&&selectedId===id&&token()===t;
-  try{const j=await request('hvDetailR114',{idActivo:id},{attempts:1,timeoutMs:90000,dedupe:false});
-    if(!current())return;if(j.version!=='R114_HV_READ_20261206'||!j.asset||j.asset.ID_ACTIVO!==id)throw Error('IDENTIDAD_HV_DIVERGENTE');
-    applyDetail(j,id,false);hvLoadPhoto(id,seq,t);
-    if(j.diagnostics&&(!j.diagnostics.legacyIndexAvailable||j.diagnostics.otUnresolved||j.diagnostics.rtUnresolved||j.diagnostics.duplicateRT||j.diagnostics.duplicateOT))console.warn('ARMA_HV_VINCULOS_PENDIENTES_REVISION',j.diagnostics);
-  }catch(e){if(current()){toast(e.message);showEmpty();hideLoad()}}finally{if(seq===hvSelection)hideLoad()}
+  const row=nodeMap[id];if(!row||!isEquipment(row)||row.CAN_OPEN!==true){toast('SOLO PUEDE CONSULTAR NODOS DE NIVEL EQUIPO.');return}
+  hvAbortSelection();hvSelectionAbort=typeof AbortController==='function'?new AbortController():null;const signal=hvSelectionAbort?hvSelectionAbort.signal:undefined;
+  const seq=++hvSelection,t=token();hvHistoryRenderSeq++;hvHeaderReady=false;closeViewer();closePhotoViewer();hvResetPhoto();selectedId=id;interventions=[];hvHistoryState='LOADING';renderTree();
+  renderAsset({asset:row},true);renderStats(null);renderInterventions();byId('historyRetry').classList.add('hidden');
+  byId('emptyState').classList.add('hidden');byId('assetContent').classList.remove('hidden');hideLoad();
+  const current=()=>hvIsCurrent(id,seq,t);
+  try{const header=request('hvHeaderR115',{idActivo:id},{attempts:1,timeoutMs:35000,dedupe:false,signal});hvLoadPhoto(id,seq,t);const j=await header;
+    if(!current())return;if(j.version!=='R115_HV_FAST_20261206'||!j.asset||j.asset.ID_ACTIVO!==id)throw Error('IDENTIDAD_HV_DIVERGENTE');
+    renderAsset(j,false);hvHeaderReady=true;
+    hvLoadHistory(id,seq,t);
+  }catch(e){if(current()){toast('FICHA NO DISPONIBLE: '+String(e.message||e).slice(0,140));showEmpty();hideLoad()}}
 }
+
 function updateModalLock(){
   const interventionOpen=!byId('viewer').classList.contains('hidden');
   const photoOpen=!byId('photoViewer').classList.contains('hidden');
@@ -1053,16 +1072,16 @@ function hvPdfShell(){
 }
 async function openIntervention(type,id){
   if(!selectedId||!interventions.some(x=>x.type===type&&x.id===id&&x.canOpen)||!token())return;
+  if(hvPdfController)hvPdfController.clear('CONSULTANDO PDF AUTORIZADO...');
   const asset=selectedId,t=token(),seq=++hvPdfSequence,start=performance.now();
   const current=()=>seq===hvPdfSequence&&selectedId===asset&&token()===t&&!byId('viewer').classList.contains('hidden');
-  if(hvPdfController)hvPdfController.clear('CONSULTANDO PDF AUTORIZADO...');
   byId('viewerTitle').textContent='CONSULTA '+(type==='BT'?'RT':type)+' // '+id;
   byId('viewer').classList.remove('hidden');byId('viewer').setAttribute('aria-hidden','false');updateModalLock();
   byId('viewer').querySelector('[data-apv="status"]').textContent='CONSULTANDO PDF AUTORIZADO...';
   try{const ctrl=await hvPdfShell();if(!current())return;
     ctrl.open({id,selectionStart:start,isCurrent:current,loadBytes:async()=>{
       if(!current())throw Error('CONSULTA_CANCELADA');
-      const r=await request('hvPdfR114',{idActivo:asset,type,id},{attempts:1,timeoutMs:90000,dedupe:false});
+      const r=await request('hvPdfR115',{idActivo:asset,type,id},{attempts:1,timeoutMs:150000,dedupe:false});
       if(!current()||r.docId!==id||r.docType!==(type==='BT'?'RT':'OT')||r.mimeType!=='application/pdf'||!r.readOnly)throw Error('IDENTIDAD PDF DIVERGENTE');
       const b=hvDecode(r,10*1024*1024);if(b.length<5||![37,80,68,70,45].every((v,i)=>b[i]===v))throw Error('PDF_INVALIDO');r.base64='';return b;
     }});
@@ -1072,24 +1091,26 @@ function closeViewer(){
   hvPdfSequence++;if(hvPdfController)hvPdfController.clear('VISOR LISTO');
   byId('viewer').classList.add('hidden');byId('viewer').setAttribute('aria-hidden','true');updateModalLock();
 }
-function openPhotoViewer(){
-  const photo=byId('assetPhoto');
-  const src=photo.dataset.fullSrc||photo.src||DEFAULT_PHOTO;
-  byId('photoViewerImg').src=src;
+async function openPhotoViewer(){
+  const photo=byId('assetPhoto'),asset=selectedId,t=token(),sel=hvSelection,view=++hvPhotoViewSeq;
+  if(!asset)return;
+  if(hvFullObject){URL.revokeObjectURL(hvFullObject);hvFullObject='';}
+  byId('photoViewerImg').src=photo.dataset.fullSrc||photo.src||DEFAULT_PHOTO;
   byId('photoViewerTitle').textContent='FOTO // '+byId('assetName').textContent;
-  byId('photoViewer').classList.remove('hidden');
-  byId('photoViewer').setAttribute('aria-hidden','false');
-  updateModalLock()
+  byId('photoViewer').classList.remove('hidden');byId('photoViewer').setAttribute('aria-hidden','false');updateModalLock();
+  if(hvPhotoQuality==='ORIGINAL'||hvPhotoQuality==='MISSING')return;
+  const current=()=>hvIsCurrent(asset,sel,t)&&view===hvPhotoViewSeq&&!byId('photoViewer').classList.contains('hidden');
+  try{byId('photoViewerTitle').textContent='CARGANDO ORIGINAL // '+byId('assetName').textContent;
+    const r=await request('hvPhotoR115',{idActivo:asset,quality:'ORIGINAL'},{attempts:1,timeoutMs:45000,dedupe:false});
+    if(!current())return;if(r.id!==asset)throw Error('IDENTIDAD_FOTO_DIVERGENTE');
+    if(!r.missing){if(!r.readOnly||r.quality!=='ORIGINAL'||!['image/png','image/jpeg','image/webp'].includes(r.mime))throw Error('FOTO_INVALIDA');const b=hvDecode(r,5*1024*1024);hvFullObject=URL.createObjectURL(new Blob([b],{type:r.mime}));byId('photoViewerImg').src=hvFullObject;}
+    byId('photoViewerTitle').textContent='FOTO // '+byId('assetName').textContent;
+  }catch(e){if(current())byId('photoViewerTitle').textContent='ORIGINAL NO DISPONIBLE // '+byId('assetName').textContent;}
 }
-
 async function closePhotoViewer(){
-  if(document.fullscreenElement===byId('photoViewer')){
-    try{await document.exitFullscreen()}catch(e){}
-  }
-  byId('photoViewer').classList.add('hidden');
-  byId('photoViewer').setAttribute('aria-hidden','true');
-  byId('photoViewerImg').src='';
-  updateModalLock()
+  hvPhotoViewSeq++;byId('photoViewer').classList.add('hidden');byId('photoViewer').setAttribute('aria-hidden','true');byId('photoViewerImg').src='';
+  if(hvFullObject){URL.revokeObjectURL(hvFullObject);hvFullObject='';}updateModalLock();
+  if(document.fullscreenElement===byId('photoViewer')){try{await document.exitFullscreen()}catch(e){}}
 }
 
 async function togglePhotoFullscreen(){
@@ -1108,7 +1129,7 @@ async function togglePhotoFullscreen(){
 }
 
 function clearAccessUi(){
-  hvSelection++;closeViewer();closePhotoViewer();hvResetPhoto();
+  hvAbortSelection();hvSelection++;hvHistoryRenderSeq++;hvHeaderReady=false;hvHistoryState='IDLE';closeViewer();closePhotoViewer();hvResetPhoto();
   boot=null;session=null;nodes=[];nodeMap={};childrenMap={};roots=[];treeOpen=new Set();
   selectedId='';interventions=[];
   byId('assetContent').classList.add('hidden');
@@ -1138,14 +1159,18 @@ function applyBootstrap(j,fromCache,preserveUi){
   console.info('ARMA_HV_BOOT_SOURCE',{source:fromCache?'CLIENT_CACHE':'BACKEND_LIVE',applyMs:Math.round(performance.now()-t0),nodes:nodes.length})
 }
 
+function hvDeepId(){const id=new URLSearchParams(location.search).get('idActivo')||'';return /^(?:PLX|MEL)-[0-9]{4}-[0-9]{6}$/.test(id)?id:'';}
+function hvOpenDeep(){const id=hvDeepId();if(!id)return;if(nodeMap[id]&&isEquipment(nodeMap[id])&&nodeMap[id].CAN_OPEN===true){let row=nodeMap[id],seen=new Set();while(row&&row.PADRE&&!seen.has(row.PADRE)){seen.add(row.PADRE);treeOpen.add(row.PADRE);row=nodeMap[row.PADRE];}selectAsset(id);}else toast('EQUIPO NO DISPONIBLE O FUERA DE SU ALCANCE.');}
 async function init(){
-  hvClearOldCache();if(!token()){location.href='main.html';return}
+  hvClearOldCache();const deep=hvDeepId();if(!token()){location.href=deep?'main.html?armaqr='+encodeURIComponent('HV:'+deep):'main.html';return}
   showLoad('VALIDANDO HOJA DE VIDA...');
-  try{const t=token();const live=await request('assetLifeBootstrap',{}, {timeoutMs:25000,retryTimeoutMs:35000,dedupe:true});if(token()!==t)throw Error('SESION_CAMBIO');applyBootstrap(live,false,false)}
+  try{const t=token();const live=await request('assetLifeBootstrap',{}, {timeoutMs:25000,retryTimeoutMs:35000,dedupe:true});if(token()!==t)throw Error('SESION_CAMBIO');applyBootstrap(live,false,false);hvOpenDeep();}
   catch(e){clearAccessUi();toast(e.message)}finally{hideLoad()}
 }
-window.addEventListener('pagehide',()=>{hvSelection++;closeViewer();hvResetPhoto();if(hvPdfController){hvPdfController.dispose();hvPdfController=null;hvPdfAttach=null}});
+
+window.addEventListener('pagehide',()=>{hvAbortSelection();hvSelection++;hvHistoryRenderSeq++;closeViewer();closePhotoViewer();hvResetPhoto();if(hvPdfController){hvPdfController.dispose();hvPdfController=null;hvPdfAttach=null}});
 window.addEventListener('pageshow',e=>{if(e.persisted)init()});
+window.addEventListener('storage',e=>{if(e.key==='ARMA_TOKEN'||e.key===null){clearAccessUi();hideLoad();}});
 let treeSearchTimer=0;
 byId('treeBox').addEventListener('click',handleTreeClick);
 byId('treeQ').addEventListener('input',()=>{
@@ -1157,6 +1182,8 @@ byId('clearTreeQ').addEventListener('click',()=>{
   renderTree();
   byId('treeQ').focus()
 });
+byId('interventionBody').addEventListener('click',e=>{const btn=e.target.closest('[data-open-id]');if(btn&&byId('interventionBody').contains(btn))openIntervention(btn.dataset.openType,btn.dataset.openId);});
+byId('historyRetry').addEventListener('click',()=>{if(selectedId&&hvHeaderReady&&hvHistoryState==='ERROR')hvLoadHistory(selectedId,hvSelection,token());});
 byId('typeFilter').addEventListener('change',renderInterventions);
 byId('interventionQ').addEventListener('input',renderInterventions);
 byId('viewerClose').addEventListener('click',closeViewer);
