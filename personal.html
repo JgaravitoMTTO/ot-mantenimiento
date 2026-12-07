@@ -180,11 +180,11 @@ tr:hover{background:#d9ecff;cursor:pointer}
       </div>
     </section>
   </section>
-  <footer class="footer"><div class="footer-card"><span>ARMA&trade;</span><span class="footer-sep">//</span><span>PERSONAL</span><span class="footer-sep">//</span><span>ARMA DATA EN LINEA</span><span class="footer-sep">//</span><span>GENERADO: 2026-08-17 06:03:40</span></div></footer>
+  <footer class="footer"><div class="footer-card"><span>ARMA&trade;</span><span class="footer-sep">//</span><span>PERSONAL</span><span class="footer-sep">//</span><span>ARMA DATA EN LINEA</span><span class="footer-sep">//</span><span>GENERADO: 2026-12-06 19:24:00</span></div></footer>
 </main>
 <div class="arma-modal hidden" id="armaMsg"><div class="arma-modal-box"><div class="arma-modal-head" id="armaMsgTitle">A.R.M.A.</div><div class="arma-modal-body" id="armaMsgText"></div><div class="arma-modal-actions"><button type="button" onclick="armaCloseAlert()">ACEPTAR</button></div></div></div><script>function armaAlert(text,title="A.R.M.A."){document.getElementById("armaMsgTitle").textContent=title;document.getElementById("armaMsgText").textContent=String(text||"");document.getElementById("armaMsg").classList.remove("hidden")}function armaCloseAlert(){document.getElementById("armaMsg").classList.add("hidden")}
 const ARMA_API_URL="https://script.google.com/macros/s/AKfycbyuMMeKzICtFnCnMA3xfmBj9hR1KHklRXytrod5Cj6FVOjjUBrem6bf7JW_Omd68X1FEQ/exec";
-const ARMA_DEFAULT_PHOTO_URL="https://drive.google.com/thumbnail?id=1TWJGvCajOVMozZV9PfK2YXSQanGiSWxU&sz=w400";
+const ARMA_DEFAULT_PHOTO_URL="";
 let armaSession={user:"",nombre:"",nivel:"",permissions:{},token:""};
 let currentId="";
 let currentMode="VIEW";
@@ -342,7 +342,57 @@ function wireIdentificationAuto(){
   function sync(){if(currentMode==="CREATE")id.value=normalizeIdentificationClient(ident.value);}
   ident.addEventListener("input",sync);sync();
 }
-function updatePhoto(url){let box=document.getElementById("photoPreview");url=String(url||"").trim()||ARMA_DEFAULT_PHOTO_URL;box.innerHTML="<img src=\""+esc(url)+"\" alt=\"FOTO PERSONAL\">";let img=box.querySelector("img");if(img){img.onerror=function(){this.onerror=null;this.src=ARMA_DEFAULT_PHOTO_URL;};}}
+/* ARMA R112 FOTO READ V1 - no PDF.js, no almacenamiento persistente. */
+let armaFotoSeq=0,armaFotoCtl=null;
+function armaFotoReset(){
+  armaFotoSeq++;
+  if(armaFotoCtl){armaFotoCtl.abort();armaFotoCtl=null;}
+  return armaFotoSeq;
+}
+function armaFotoId(ref){
+  const m=String(ref||'').trim().match(/^https:\/\/drive\.google\.com\/(?:thumbnail|open|uc)\?id=([A-Za-z0-9_-]{10,150})(?:&[^\s#]*)?$/i)||String(ref||'').trim().match(/^https:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{10,150})(?:\/[^\s?#]*)?(?:\?[^\s#]*)?$/i);
+  return m?m[1]:'';
+}
+async function armaFotoLoad(tipo,id,ref,paint,fail){
+  const seq=armaFotoReset(),token=String(armaSession&&armaSession.token||'');
+  id=String(id||'').trim().toUpperCase();ref=String(ref||'').trim();
+  if(!id||!ref||!token)return;
+  const fileId=armaFotoId(ref);
+  if(!fileId){fail('REFERENCIA NO ADMITIDA');return;}
+  const ctl=new AbortController();armaFotoCtl=ctl;
+  const timer=setTimeout(()=>ctl.abort(),25000);
+  const current=()=>seq===armaFotoSeq&&token===String(armaSession&&armaSession.token||'');
+  try{
+    const response=await fetch(ARMA_API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'armaFotoRead',token:token,tipo:tipo,id:id}),signal:ctl.signal});
+    if(!response.ok)throw Error('HTTP '+response.status);
+    const r=await response.json();
+    if(!current())return;
+    if(!r.ok)throw Error(String(r.error||'FOTO NO DISPONIBLE'));
+    if(r.version!=='R112_FOTO_READ_V1'||r.tipo!==tipo||r.id!==id||r.readOnly!==true||r.ref!==ref||r.fileId!==fileId)throw Error('IDENTIDAD NO CONFIRMADA');
+    if(!['image/jpeg','image/png','image/webp'].includes(r.mime)||!Number.isInteger(r.size)||r.size<4||r.size>5*1024*1024||typeof r.base64!=='string'||r.base64.length!==4*Math.ceil(r.size/3)||!/^[A-Za-z0-9+/]+={0,2}$/.test(r.base64))throw Error('BINARIO NO VALIDO');
+    const data='data:'+r.mime+';base64,'+r.base64;
+    // Decode before display; stale callbacks never replace current selection.
+    const probe=new Image();
+    probe.onload=()=>{if(current())paint(data);};
+    probe.onerror=()=>{if(current())fail('IMAGEN NO DECODIFICABLE');};
+    probe.src=data;
+  }catch(e){if(current())fail(e.name==='AbortError'?'TIEMPO DE LECTURA AGOTADO':String(e.message||'FOTO NO DISPONIBLE'));}
+  finally{clearTimeout(timer);if(armaFotoCtl===ctl)armaFotoCtl=null;}
+}
+
+function updatePhoto(url){
+  const box=document.getElementById('photoPreview');
+  box.replaceChildren();
+  const initial=document.createElement('span');
+  initial.textContent='AR';box.appendChild(initial);box.title='IMAGEN GENERICA';
+  const id=currentPersona&&currentPersona.ID_PERSONA;
+  if(!id||!url||armaFotoId(url)==='1TWJGvCajOVMozZV9PfK2YXSQanGiSWxU'){armaFotoReset();return;}
+  box.title='CARGANDO FOTOGRAFIA';initial.textContent='...';
+  armaFotoLoad('PERSONAL',id,url,data=>{
+    const img=document.createElement('img');img.alt='FOTO PERSONAL';img.src=data;
+    box.replaceChildren(img);box.title='FOTO PERSONAL';
+  },reason=>{box.title='FOTO NO DISPONIBLE: '+reason;initial.textContent='SIN FOTO';initial.style.fontSize='12px';});
+}
 function collectForm(){let data={};SECTIONS.forEach(sec=>sec.fields.forEach(def=>{let el=document.getElementById("fld_"+def[0]);if(el)data[def[0]]=el.value;}));return data;}
 function validateCreate(data){
   data.IDENTIFICACION=normalizeIdentificationClient(data.IDENTIFICACION);
@@ -362,7 +412,7 @@ function validateCreate(data){
 }
 function turnoResultMessage(res){const c=(res&&res.turnoColumn)||{};if(c.created)return"COLUMNA DE TURNOS CREADA VACIA. ASIGNE LOS TURNOS MANUALMENTE.";if(c.exists)return"COLUMNA DE TURNOS EXISTENTE. VERIFIQUE LA PROGRAMACION MANUAL.";if(c.skipped&&(String(c.reason||"").indexOf("CARGO_NO_PROGRAMABLE")>=0||String(c.reason||"").indexOf("ROL_NO_PROGRAMABLE")>=0))return"ROL NO PROGRAMABLE: NO SE CREO COLUMNA EN TURNOS.";if(res&&res.turnoReminder)return String(res.turnoReminder).replace(/_/g," ");return"";}async function saveForm(){let data=collectForm();if(currentMode==="CREATE"&&!validateCreate(data))return;setStatus("formStatus","GUARDANDO...");try{let res=currentMode==="CREATE"?await api("createPersona",{data:data},"CREANDO PERSONA..."):await api("savePersona",{idPersona:currentId,data:data},"GUARDANDO PERSONA...");if(!res.ok){setStatus("formStatus",res.error||"NO FUE POSIBLE GUARDAR");return;}const reminder=turnoResultMessage(res);const role=res.rolFuncional?(" // ROL: "+roleLabel(res.rolFuncional)):"";setStatus("formStatus",(res.message||"GUARDADO")+role+(reminder?" // "+reminder:""));if(res.idPersona){currentId=res.idPersona;currentMode="EDIT";await openPerson(currentId);}if(hasPerm("BTN_PERSONAL_VER"))loadList();}catch(e){setStatus("formStatus","ERROR DE CONEXION: "+(e.message||e));}}
 function fileToBase64(file){return new Promise(function(resolve,reject){let r=new FileReader();r.onload=function(){let s=String(r.result||"");resolve(s.indexOf(",")>=0?s.split(",")[1]:s);};r.onerror=reject;r.readAsDataURL(file);});}
-async function uploadPhoto(){if(!currentId){armaAlert("PRIMERO GUARDE O SELECCIONE UNA PERSONA.");return;}let inp=document.getElementById("photoFile");let file=inp&&inp.files?inp.files[0]:null;if(!file){armaAlert("SELECCIONE UNA IMAGEN.");return;}if(!/^image\/(jpeg|jpg|png|webp)$/i.test(file.type||"")){armaAlert("SOLO SE PERMITEN IMAGENES JPG, PNG O WEBP.");return;}if(file.size>5*1024*1024){armaAlert("LA FOTO NO DEBE SUPERAR 5 MB.");return;}try{let base64=await fileToBase64(file);let res=await api("uploadPersonaFoto",{idPersona:currentId,fileName:file.name,mimeType:file.type,base64:base64},"SUBIENDO FOTOGRAFIA...");if(!res.ok){setStatus("formStatus",res.error||"NO FUE POSIBLE SUBIR LA FOTO");return;}updatePhoto(res.fotoUrl);currentPersona.FOTO_URL=res.fotoUrl;setStatus("formStatus","FOTOGRAFIA ACTUALIZADA");inp.value="";if(hasPerm("BTN_PERSONAL_VER"))loadList();}catch(e){setStatus("formStatus","ERROR AL SUBIR FOTOGRAFIA");}}
+async function uploadPhoto(){if(!currentId){armaAlert("PRIMERO GUARDE O SELECCIONE UNA PERSONA.");return;}let inp=document.getElementById("photoFile");let file=inp&&inp.files?inp.files[0]:null;if(!file){armaAlert("SELECCIONE UNA IMAGEN.");return;}if(!/^image\/(jpeg|jpg|png|webp)$/i.test(file.type||"")){armaAlert("SOLO SE PERMITEN IMAGENES JPG, PNG O WEBP.");return;}if(file.size>5*1024*1024){armaAlert("LA FOTO NO DEBE SUPERAR 5 MB.");return;}const photoOwner=currentId;try{let base64=await fileToBase64(file);let res=await api("uploadPersonaFoto",{idPersona:photoOwner,fileName:file.name,mimeType:file.type,base64:base64},"SUBIENDO FOTOGRAFIA...");if(!res.ok){setStatus("formStatus",res.error||"NO FUE POSIBLE SUBIR LA FOTO");return;}if(currentId!==photoOwner||String(currentPersona.ID_PERSONA)!==String(photoOwner))return;currentPersona.FOTO_URL=res.fotoUrl;updatePhoto(res.fotoUrl);setStatus("formStatus","FOTOGRAFIA ACTUALIZADA");inp.value="";if(hasPerm("BTN_PERSONAL_VER"))loadList();}catch(e){setStatus("formStatus","ERROR AL SUBIR FOTOGRAFIA");}}
 function clearForm(){currentId="";currentMode="VIEW";renderForm({},"VIEW",false,"VIEW");setStatus("formStatus","FORMULARIO LIMPIO");}
 /* === ARMA V12 FASTPATH PERSONAL === */
 const ARMA_V12_PERSONAL_INFLIGHT=new Map();
