@@ -7,7 +7,7 @@
 <title>ARMA | HOJA DE VIDA DE EQUIPOS</title>
 <link rel="manifest" href="manifest.webmanifest">
 <script data-arma-pwa-navigation="1" defer src="arma-pwa-navigation.js"></script>
-<!-- ARMA HOJA DE VIDA V04.1 R115 2026-12-06 -->
+<!-- ARMA HOJA DE VIDA V04.2 R118 2026-12-08 (BASE R115) -->
 <link rel="stylesheet" href="arma-pdf/v1.2/viewer.css">
 <style>
 :root{
@@ -323,7 +323,7 @@ button,input,select{font:inherit}
 .table-wrap{
   overflow:auto;border:1px solid var(--line);border-radius:12px;max-height:570px
 }
-.table{width:100%;border-collapse:collapse;min-width:900px}
+.table{width:100%;border-collapse:collapse;min-width:1020px}
 .table th{
   position:sticky;top:0;
   background:linear-gradient(180deg,#0d6b91,#075675);
@@ -340,6 +340,11 @@ button,input,select{font:inherit}
   display:inline-flex;border-radius:999px;background:#eef3f8;color:#47617a;
   padding:5px 8px;font-size:8px;font-weight:1000
 }
+.hv-exec{display:inline-flex;font-weight:1000;white-space:nowrap;font-size:9px}
+.state-pill.hv-closed{background:#dcfce7;color:#166534}.hv-exec.hv-closed{color:#166534}
+.state-pill.hv-planned{background:#fef3c7;color:#854d0e}.hv-exec.hv-planned{color:#854d0e}
+.state-pill.hv-pending{background:#fee2e2;color:#991b1b}.hv-exec.hv-pending{color:#991b1b}
+.hv-exec.hv-unknown{color:#475569}
 .btn{
   border:0;border-radius:9px;padding:8px 11px;color:#fff;
   background:linear-gradient(135deg,#1287e5,#0057a8);
@@ -646,10 +651,10 @@ body.modal-open{overflow:hidden}
           <div class="table-wrap">
             <table class="table">
               <thead>
-                <tr><th>FECHA</th><th>TIPO</th><th>NUMERO</th><th>DESCRIPCION</th><th>ESTADO</th><th>CONSULTA</th></tr>
+                <tr><th>FECHA</th><th>TIPO</th><th>NUMERO</th><th>DESCRIPCION</th><th>EJECUCI&#211;N</th><th>ESTADO</th><th>CONSULTA</th></tr>
               </thead>
               <tbody id="interventionBody">
-                <tr><td colspan="6" class="no-rows">SIN DATOS.</td></tr>
+                <tr><td colspan="7" class="no-rows">SIN DATOS.</td></tr>
               </tbody>
             </table>
           </div>
@@ -960,14 +965,19 @@ function filtered(){
   const type=byId('typeFilter').value,q=norm(byId('interventionQ').value);
   return interventions.filter(r=>
     (!type||r.type===type)&&
-    (!q||norm([r.number,r.description,r.state,r.date].join('|')).includes(q))
+    (!q||norm([r.number,r.description,r.state,r.date,hvExecution(r).label].join('|')).includes(q))
   )
 }
 
+function hvExecution(r){
+  const values={CICLO_CERRADO:{label:'CICLO CERRADO',cls:'hv-closed'},PLANEADO:{label:'PLANEADO',cls:'hv-planned'},PENDIENTE:{label:'PENDIENTE',cls:'hv-pending'}};
+  return Object.prototype.hasOwnProperty.call(values,r.execution)?values[r.execution]:{label:'SIN VALIDAR',cls:'hv-unknown'};
+}
 function hvInterventionRow(r){
     const label=r.type==='OT'?'<span class="badge ot">OT</span>':'<span class="badge bt">RT</span>';
     const action=r.canOpen?`<button class="btn" type="button" data-open-type="${esc(r.type)}" data-open-id="${esc(r.id)}">CONSULTAR</button>`:'<button class="btn" type="button" disabled>SIN PERMISO</button>';
-    return `<tr><td>${esc(formatDate(r.date))}</td><td>${label}</td><td><strong>${esc(r.number)}</strong></td><td class="desc">${esc(r.description)}</td><td><span class="state-pill">${esc(r.state)}</span></td><td>${action}</td></tr>`;
+    const ex=hvExecution(r);
+    return `<tr><td>${esc(formatDate(r.date))}</td><td>${label}</td><td><strong>${esc(r.number)}</strong></td><td class="desc">${esc(r.description)}</td><td><span class="hv-exec ${ex.cls}">${esc(ex.label)}</span></td><td><span class="state-pill ${ex.cls}">${esc(r.state)}</span></td><td>${action}</td></tr>`;
 }
 function hvListStatus(){
   const rows=filtered(),n=interventions.length;
@@ -975,7 +985,7 @@ function hvListStatus(){
 }
 function renderInterventions(){
   const rows=filtered();hvListStatus();
-  byId('interventionBody').innerHTML=rows.length?rows.map(hvInterventionRow).join(''):'<tr><td colspan="6" class="no-rows">'+(hvHistoryState==='DONE'?'SIN INTERVENCIONES PARA EL FILTRO ACTUAL.':hvHistoryState==='ERROR'?'ERROR AL CONSULTAR. USE REINTENTAR.':'CARGANDO HISTORIAL...')+'</td></tr>';
+  byId('interventionBody').innerHTML=rows.length?rows.map(hvInterventionRow).join(''):'<tr><td colspan="7" class="no-rows">'+(hvHistoryState==='DONE'?'SIN INTERVENCIONES PARA EL FILTRO ACTUAL.':hvHistoryState==='ERROR'?'ERROR AL CONSULTAR. USE REINTENTAR.':'CARGANDO HISTORIAL...')+'</td></tr>';
 }
 function hvNextPaint(){return new Promise(resolve=>setTimeout(resolve,0));}
 async function hvProgressHistory(rows,stats,current){
@@ -988,7 +998,7 @@ async function hvProgressHistory(rows,stats,current){
     interventions.push(...batch);
     if(wasEmpty)renderInterventions();else{
       const type=byId('typeFilter').value,q=norm(byId('interventionQ').value);
-      const visible=batch.filter(r=>(!type||r.type===type)&&(!q||norm([r.number,r.description,r.state,r.date].join('|')).includes(q)));
+      const visible=batch.filter(r=>(!type||r.type===type)&&(!q||norm([r.number,r.description,r.state,r.date,hvExecution(r).label].join('|')).includes(q)));
       if(visible.length)byId('interventionBody').insertAdjacentHTML('beforeend',visible.map(hvInterventionRow).join(''));
       hvListStatus();
     }
