@@ -1,5 +1,5 @@
 ﻿<!doctype html>
-<!-- ARMA RT MODULE V32_9_MOBILE_FAST_COMMIT_FIRST_20260911 | BUILD: 2026-11-22 09:54:55 -->
+<!-- ARMA RT MODULE V32_9_MOBILE_FAST_COMMIT_FIRST_20260911_R119_CANDIDATO | BUILD: 2026-12-10 13:29:13 -->
 <html lang="es">
 <head>
 <meta charset="utf-8">
@@ -261,7 +261,7 @@ input[type=file]{min-height:56px;padding:12px 14px;font-size:14px}
       </section>
     </div>
   </section>
-  <footer class="footer"><div class="footer-card"><span>ARMA&trade;</span><span class="footer-sep">//</span><span>REPORTES TECNICOS</span><span class="footer-sep">//</span><span>ARMA DATA EN LINEA</span><span class="footer-sep">//</span><span>GENERADO: 2026-11-22 09:54:55</span></div></footer>
+  <footer class="footer"><div class="footer-card"><span>ARMA&trade;</span><span class="footer-sep">//</span><span>REPORTES TECNICOS</span><span class="footer-sep">//</span><span>ARMA DATA EN LINEA</span><span class="footer-sep">//</span><span>GENERADO: 2026-12-10 13:29:13</span></div></footer>
 </main>
 <script>
 const ARMA_API_URL="https://script.google.com/macros/s/AKfycbyuMMeKzICtFnCnMA3xfmBj9hR1KHklRXytrod5Cj6FVOjjUBrem6bf7JW_Omd68X1FEQ/exec";
@@ -494,7 +494,29 @@ async function startApp(boot){if(!canOpenPage()){showLoginWall('SU USUARIO NO TI
 async function validateSession(){const token=localStorage.getItem('ARMA_TOKEN')||'';if(!token){showLoginWall();return;}let painted=false;let cachedSession=null;try{const raw=localStorage.getItem('ARMA_SESSION_CACHE')||'';if(raw)cachedSession=JSON.parse(raw)||null;}catch(e){}try{if(cachedSession&&cachedSession.token){setSessionData(cachedSession,token);let cached=(window.ARMA_SCOPE_PRELOAD&&ARMA_SCOPE_PRELOAD.read)?ARMA_SCOPE_PRELOAD.read(cachedSession.user||''):null;if(cached){await startApp({preload:cached});painted=true;}}}catch(e){}if(!painted){document.getElementById('loginWall').classList.add('hidden');document.getElementById('appArea').classList.remove('hidden');configureMode();document.getElementById('reportStatus').textContent='CARGANDO CONTEXTO OPERATIVO...';armaV32BootLoaderStart();}try{const data=await apiSilent('rtBootstrap',{token:token,pageMode:'REPORTAR',filters:{}},30000);if(!data.ok){if(!painted)showLoginWall(data.error||'NO FUE POSIBLE VALIDAR SESION');armaV32BootLoaderDone();return;}setSessionData(data.session||{},token);if(data.preload)writeScopePreload(data.preload);await startApp(data);}catch(e){armaV32BootLoaderDone();if(!painted){document.getElementById('reportStatus').textContent='NO FUE POSIBLE CARGAR EL CONTEXTO';armaAlert('NO FUE POSIBLE CARGAR LOS DATOS DE REPORTAR BT.\n'+apiErrorText(e));}else{document.getElementById('reportStatus').textContent='DATOS PRECARGADOS // ACTUALIZACION PENDIENTE';}}}
 async function armaV32ResolveCreate(requestId){for(let i=0;i<5;i++){if(i)await new Promise(r=>setTimeout(r,1800+i*500));try{let r=await apiSilent('resolveRTCreateRequest',{requestId:requestId},12000);if(r&&r.ok&&r.found)return r;}catch(e){}}return null;}
 async function uploadFotosForRTBackground(id,files){files=Array.from(files||[]);if(!id||!files.length)return {ok:true,count:0};let ok=0,errors=[];for(let i=0;i<files.length;i++){let file=files[i];try{if(!/^image\/(jpeg|jpg|png|webp)$/i.test(file.type||'')){errors.push(file.name+': FORMATO NO VALIDO');continue;}if(/webp/i.test(file.type||''))file=await armaR098ConvertWebp(file);if(file.size>2.5*1024*1024){errors.push(file.name+': MAYOR A 2.5 MB');continue;}let base64=await fileToBase64(file);let r=await apiSilent('uploadRTFoto',{idRT:id,idInt:id,fileName:file.name,mimeType:file.type,base64:base64},90000);if(r&&r.ok)ok++;else errors.push(file.name+': '+String((r&&r.error)||'ERROR'));}catch(e){errors.push(file.name+': '+apiErrorText(e));}}return {ok:errors.length===0,count:ok,errors:errors};}
-function armaV32AfterCreate(res,files){let id=res.idRT||res.consecutivoBT||res.ID_RT||'';let sec=(Number(res.performanceCreateRT&&res.performanceCreateRT.totalMs||0)/1000);document.getElementById('reportStatus').textContent='BT '+id+' CREADA'+(sec?(' EN '+sec.toFixed(1)+' S'):'')+' // PDF Y SOPORTES EN SEGUNDO PLANO';armaV32SaveBusy(false);while(armaLoaderCount>0)hideArmaLoader();let warnings=Array.isArray(res.warnings)?res.warnings:[];armaAlert('BT GUARDADA CORRECTAMENTE: '+id+'\\nDATOS: CONFIRMADOS'+(warnings.length?'\\nA.R.M.A. REVISARA TAREAS DERIVADAS.':'')+'\\nPDF: EN PROCESO.');clearReportForm(false);if(files&&files.length){uploadFotosForRTBackground(id,files).then(function(fr){if(fr&&fr.errors&&fr.errors.length){document.getElementById('reportStatus').textContent='BT '+id+' CREADA // REVISAR '+fr.errors.length+' SOPORTE(S)';}else{document.getElementById('reportStatus').textContent='BT '+id+' CREADA // SOPORTES CARGADOS // PDF EN PROCESO';}});}setTimeout(function(){apiSilent('pdfProcessQueued',{docType:'RT',docId:id},120000).then(function(pdf){if(pdf&&pdf.ok){document.getElementById('reportStatus').textContent='BT '+id+' GUARDADA // PDF GENERADO';}}).catch(function(){});},700);}
+async function armaV32AfterCreate(res,files){
+ const id=String(res.idRT||res.consecutivoBT||res.ID_RT||'');
+ const status=document.getElementById('reportStatus');const wanted=Array.from(files||[]);
+ armaV32SaveBusy(true);while(armaLoaderCount>0)hideArmaLoader();
+ status.textContent='BT '+id+' GUARDADA // SOPORTES EN PROCESO';
+ try{
+  if(!id)throw Error('ID_BT_NO_CONFIRMADO');
+  let fr={ok:true,count:0,errors:[]};
+  if(wanted.length)fr=await uploadFotosForRTBackground(id,wanted);
+  if(!fr||!fr.ok||fr.count!==wanted.length){
+   status.textContent='BT '+id+' GUARDADA // SOPORTES PENDIENTES DE REVISION';
+   try{await apiSilent('rtFinalizePostCommit',{idRT:id},60000);}catch(e){}
+   armaAlert('BT '+id+' GUARDADA. NO CREE OTRA BT. CONSERVE LAS FOTOS ORIGINALES Y REVISE LA BITACORA. '+(fr&&fr.errors||[]).join(' | '));
+   return;
+  }
+  status.textContent='BT '+id+' GUARDADA // '+wanted.length+' SOPORTES CONFIRMADOS // PDF PENDIENTE';
+  try{const pdf=await apiSilent('pdfProcessQueued',{docType:'RT',docId:id},120000);
+   status.textContent='BT '+id+' GUARDADA // SOPORTES CONFIRMADOS // PDF '+(pdf&&pdf.ok?'SOLICITADO; CONSULTE ESTADO':'PENDIENTE DE REVISION');
+  }catch(e){status.textContent='BT '+id+' GUARDADA // PDF PENDIENTE DE VERIFICACION';}
+  armaAlert('BT '+id+' GUARDADA. '+(res.r119Recovered?'ENVIO ANTERIOR CONFIRMADO. VERIFIQUE SOPORTES ORIGINALES EN BITACORA. ':'')+'PDF: CONSULTE ESTADO EN BITACORA.');
+ }catch(e){status.textContent='BT '+id+' CONFIRMADA // REVISE SOPORTES Y PDF';armaAlert('NO DUPLIQUE LA BT '+id+'. CONSERVE SOPORTES Y VERIFIQUE.');}
+ finally{clearReportForm(false);armaV32SaveBusy(false);}
+}
 async function createRT(){if(ARMA_V32_SAVING)return;if(!hasPerm('BTN_DILIGENCIAR_RT')&&!hasPerm('BTN_RT_CREAR')){armaAlert('NO TIENE PERMISO PARA CREAR RT.');return;}let data=collectRT();if(!data.ID_PERSONA_REPORTA||!data.PLANTA||!data.EQUIPO||!data.FALLA_NECESIDAD||!data.INTERVENCION_REALIZADA){armaAlert('COMPLETE PERSONA, PLANTA, EQUIPO, FALLA E INTERVENCION.');return;}if(!(await validateTimes()))return;let inp=document.getElementById('rtFotos');let files=inp&&inp.files?Array.from(inp.files):[];let requestId=armaV32RequestId();data.REQUEST_ID_CLIENTE=requestId;armaV32SaveBusy(true);document.getElementById('reportStatus').textContent='GUARDANDO DATOS DE LA BT...';showArmaLoader('GUARDANDO DATOS DE LA BITACORA TECNICA...');try{let res=await apiSilent('createRT',{data:data},65000);if(!res||!res.ok){while(armaLoaderCount>0)hideArmaLoader();armaV32SaveBusy(false);let msg=String((res&&(res.detail||res.error))||'NO FUE POSIBLE GUARDAR');document.getElementById('reportStatus').textContent='NO GUARDADA // '+msg;armaAlert('LA BT NO FUE CONFIRMADA.\\n'+msg+'\\nLOS DATOS DEL FORMULARIO SE CONSERVAN.');return;}armaV32AfterCreate(res,files);}catch(e){while(armaLoaderCount>0)hideArmaLoader();document.getElementById('reportStatus').textContent='VERIFICANDO SI LA BT ALCANZO A GUARDARSE...';let found=await armaV32ResolveCreate(requestId);if(found){armaV32AfterCreate(found,files);return;}armaV32SaveBusy(false);document.getElementById('reportStatus').textContent='GUARDADO NO CONFIRMADO // DATOS CONSERVADOS';armaAlert('A.R.M.A. NO PUDO CONFIRMAR EL GUARDADO.\\nNO SE BORRO EL FORMULARIO.\\nANTES DE REPETIR, ESPERE UN MOMENTO Y VUELVA A INTENTAR.\\nDETALLE: '+apiErrorText(e));}}
 // === RT V32.2 DRAFT RECOVERY + IDEMPOTENT CONFIRM ===
 const ARMA_V322_DRAFT_IDS=[
@@ -627,7 +649,7 @@ createRT=async function(){
   let foundPrior=await armaV322VerifyPending(prior);
   armaV32SaveBusy(false);
   if(foundPrior){
-   armaV32AfterCreate(foundPrior,[]);
+   foundPrior.r119Recovered=true;armaV32AfterCreate(foundPrior,[]);
    return;
   }
   let retry=await armaConfirm(
