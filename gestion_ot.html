@@ -55,6 +55,7 @@
 
 
 
+
 <!-- ARMA-GOT-V0742-VISUAL-BEGIN -->
 <style id="arma-got-v0742-visual-safe">
 /* ==========================================================================
@@ -962,6 +963,10 @@ if(document.readyState!=='loading')armaV0739StyleHero();
 
 
 
+
+
+
+
 <!-- ARMA-GOT-R067-TRACE-BEGIN -->
 <script id="arma-ot-traza-r067">
 
@@ -1072,14 +1077,14 @@ function sync(){
 function init(){
   if(!document.body||document.getElementById('arma67-open'))return;
   var css=node('style');css.textContent=
-  '#arma67-open{position:fixed;right:15px;bottom:18px;z-index:8001;padding:12px 16px;border:0;border-radius:12px;background:#07579d;color:#fff;font-weight:800;cursor:pointer;box-shadow:0 6px 24px #19345660}'+
+  '#arma67-open{position:static;display:inline-block;margin:8px 0;padding:12px 16px;border:0;border-radius:12px;background:#07579d;color:#fff;font-weight:800;cursor:pointer;box-shadow:0 6px 24px #19345660}'+
   '#arma67-overlay{position:fixed;inset:0;z-index:9001;background:#0b2038c9;display:flex;justify-content:center;align-items:center;padding:12px}#arma67-overlay[hidden]{display:none!important}'+
   '#arma67-panel{background:#fff;color:#14345b;max-width:970px;width:97vw;max-height:93vh;overflow:auto;padding:20px;border-radius:16px;font:14px Segoe UI,Arial,sans-serif}'+
   '.arma67-controls{display:flex;flex-wrap:wrap;gap:8px;margin:13px 0}.arma67-controls input{padding:10px;flex:1;max-width:220px}.arma67-controls button,.arma67-link{padding:9px 13px;background:#0769bf;color:white;border:0;border-radius:8px;cursor:pointer}'+
   '.arma67-note{background:#e9f4ff;border-left:5px solid #1375bf;padding:12px;border-radius:8px}.arma67-row{display:flex;gap:9px;white-space:pre-wrap;margin:5px 0;overflow-wrap:anywhere}.arma67-row strong{min-width:155px}'+
   '.arma67-event{padding:10px;border:1px solid #d2e1f0;margin:8px 0;border-radius:8px}.arma67-inline{background:#fff7df;padding:12px;border:1px solid #e2b54d;border-radius:9px;margin:10px 0}.arma67-inline p{white-space:pre-wrap;margin:8px 0}.arma67-muted{color:#536779;font-size:12px}';
   document.head.appendChild(css);
-  var btn=add(document.body,'button','HISTORIAL / CAUSA OT');btn.id='arma67-open';btn.type='button';btn.addEventListener('click',function(){openModal(selected);});
+  var host=document.getElementById('tab-history');if(!host)return;var btn=add(host,'button','HISTORIAL / CAUSA OT');btn.id='arma67-open';btn.type='button';btn.addEventListener('click',function(){openModal(activeId()||selected);});
   var ov=add(document.body,'div',null);ov.id='arma67-overlay';ov.hidden=true;
   var p=add(ov,'section',null);p.id='arma67-panel';p.setAttribute('role','dialog');p.setAttribute('aria-modal','true');
   add(p,'h2','A.R.M.A. · TRAZABILIDAD DE OT');add(p,'p','Consulta autorizada. No modifica programación ni estados.');
@@ -1360,18 +1365,18 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script id="arma-got-r116-pdf">
 (function(){'use strict';if(window.ARMA_GOT_R116_PDF)return;window.ARMA_GOT_R116_PDF=true;
 function current(){try{if(typeof closeAssistantModal!=='undefined'&&!closeAssistantModal.classList.contains('hidden')&&technicalCloseCurrent&&technicalCloseCurrent.ot)return String(technicalCloseCurrent.ot.ID_OT||'');return typeof selectedId!=='undefined'?String(selectedId||''):'';}catch(e){return '';}}
-function init(){if(document.getElementById('got116pdf'))return;const b=document.createElement('button');b.type='button';b.id='got116pdf';b.textContent='ESTADO PDF OT';b.style.cssText='position:fixed;left:15px;bottom:18px;z-index:8001;border:0;border-radius:12px;padding:12px 16px;background:#07579d;color:white;font-weight:800';document.body.appendChild(b);
+function init(){if(document.getElementById('got116pdf'))return;const b=document.createElement('button');b.type='button';b.id='got116pdf';b.textContent='ESTADO PDF OT';b.style.cssText='position:static;display:inline-block;margin:8px 0;border:0;border-radius:12px;padding:12px 16px;background:#07579d;color:white;font-weight:800';const host=document.getElementById("tab-execution")||document.getElementById("tab-exec")||document.getElementById("tab-pdf")||document.getElementById("tab-ejecucion");if(!host)return;host.appendChild(b);
 b.addEventListener('click',async()=>{const id=current();if(!/^OT_[1-9][0-9]*$/.test(id)){alert('SELECCIONE UNA OT EN GESTION.');return;}b.disabled=true;try{const r=await apiSilent('pdfJobStatus',{docType:'OT',docId:id});const t=id+' // '+String(r.jobStatus||'SIN ESTADO')+(r.jobError?' // '+String(r.jobError):'');if(typeof msg==='function')msg(t,'ESTADO PDF OT');else alert(t);}catch(e){alert('PDF '+id+' // '+String(e.message||e));}finally{b.disabled=false;}});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();})();
 
 </script><!-- ARMA-GOT-R116-PDF-END -->
 <!-- ARMA-GOT-R120-BEGIN -->
 <script id="arma-got-r120">
-/* ARMA R120 - piloto explicito: fuera del modo piloto se conserva R119; nunca reenvia una operacion ambigua. */
+/* ARMA R120 - seleccion automatica del motor; sin controles flotantes ni reenvio ambiguo. */
 (function(){
 'use strict';
 if(window.ARMA_GOT_R120)return;window.ARMA_GOT_R120=true;
-let busy=false,refreshing=false,pilot=false,snapshot=null;
+let busy=false,refreshing=false;
 const legacyProgram=saveProgram,legacyClose=submitTechnicalClose;
 const idOK=id=>/^OT_[1-9][0-9]*$/.test(String(id||''));
 const val=id=>String((document.getElementById(id)||{}).value||'');
@@ -1382,7 +1387,7 @@ function key(id){return 'ARMA_R120_PENDING_'+String(session&&session.user||'').t
 function remember(p){try{const saved=JSON.stringify({operationId:p.operationId,idOT:p.idOT,kind:p.kind,hash:p.hash});sessionStorage.setItem(key(p.idOT),saved);return sessionStorage.getItem(key(p.idOT))===saved;}catch(_e){return false;}}
 function recall(id){try{const p=JSON.parse(sessionStorage.getItem(key(id))||'null');return p&&p.idOT===id?p:null;}catch(_e){return null;}}
 function forget(id){try{sessionStorage.removeItem(key(id));}catch(_e){}}
-function unknown(p){msg('OPERACION '+p.operationId+' // '+p.idOT+' SIN CONFIRMACION INEQUIVOCA. NO REPITA EL GUARDADO. CONSULTE RECIBO O SOLICITE CONCILIACION.','R120 | RESULTADO INDETERMINADO');}
+function unknown(p){msg('OPERACION '+p.operationId+' // '+p.idOT+' SIN CONFIRMACION INEQUIVOCA. NO REPITA EL GUARDADO. PULSE EL MISMO CONTROL PARA CONSULTAR EL RECIBO, SIN REENVIAR LA ESCRITURA.','R120 | RESULTADO INDETERMINADO');}
 function sameContext(p,t){return token()===t&&(p.kind==='PROGRAM'?String(selectedId||'')===p.idOT:closeOpen()&&currentClose()===p.idOT);}
 function showReceipt(p,r,recovered){
   if(!r||r.operationId!==p.operationId||r.idOT!==p.idOT||r.kind!==p.kind||!p.hash||r.hash!==p.hash){unknown(p);return;}
@@ -1395,8 +1400,9 @@ function showReceipt(p,r,recovered){
     if(x.capacityOverride)text+=' // OVERRIDE CAPACIDAD AUDITADO';
     if(x.pdfPending)text+=' // PDF EN COLA';
     try{armaOTWorkspaceDrop(p.idOT);}catch(_e){}
-    pilot=false;snapshot=null;const toggle=document.getElementById('got120toggle');if(toggle)toggle.textContent='PILOTO R120: OFF';
-    msg(text+' // SINCRONIZACION EN COLA. ESPERE DONE Y CONCILIE EN APPS SCRIPT ANTES DE OPERAR ESTA OT.','R120 | RECIBO CONFIRMADO');return;
+    msg(text,'OPERACION CONFIRMADA');
+    if(sameContext(p,token())){try{armaApplyCommittedState(p.idOT,x.estado);if(p.kind!=='PROGRAM'){technicalCloseCurrent=null;technicalCloseQueue=technicalCloseQueue.filter(z=>String(z.ID_OT||z.idOT||'')!==p.idOT);paintTechnicalCloseQueue();if(technicalCloseQueue.length)setTimeout(()=>{if(closeOpen()&&!technicalCloseCurrent)openOldestTechnicalClose();},180);else closeWork.textContent='NO HAY OTD PENDIENTES DE CIERRE.'; }else if(typeof plannerActive!=='undefined'&&plannerActive)setTimeout(()=>plannerNext(),180);}catch(_e){}}
+    return;
   }
   if(r.receiptStatus==='REJECTED'){forget(p.idOT);msg(String((r.result||{}).error||'SOLICITUD RECHAZADA')+' // NO SE CONFIRMO MUTACION. RECONSULTE.','R120 | RECHAZADA');return;}
   unknown(p);
@@ -1405,10 +1411,13 @@ async function readReceipt(p,t){
   try{const r=await apiSilent('r120OTReceipt',{idOT:p.idOT,kind:p.kind,operationId:p.operationId,hash:p.hash});if(token()===t)showReceipt(p,r,true);}
   catch(_e){if(token()===t)unknown(p);}
 }
-async function transact(p,label,observedState){
+async function transact(p,label,observedState,legacy){
   const t=token();if(!t||!idOK(p.idOT))return;
   const pending=recall(p.idOT);if(pending){await readReceipt(pending,t);return;}
-  if(!snapshot||snapshot.idOT!==p.idOT||snapshot.kind!==p.kind||snapshot.estado!==observedState||snapshot.token!==t)return msg('ACTIVE PILOTO Y CAPTURE LA REVISION DE ESTA OT.','R120');
+  let snapshot;try{snapshot=await api('r120OTPilotSnapshot',{idOT:p.idOT,kind:p.kind});}catch(e){return msg(apiErrorText(e),'NO FUE POSIBLE PREPARAR');}
+  if(!sameContext(p,t)||!snapshot||snapshot.idOT!==p.idOT||snapshot.kind!==p.kind||snapshot.estado!==observedState)return msg('LA OT O SESION CAMBIO. RECONSULTE.');
+  if(snapshot.legacy===true)return legacy();
+  const shown=p.kind==='PROGRAM'?selectedOT:technicalCloseCurrent.ot;const a=Date.parse(shown.FECHA_ULTIMA_TRANSICION||''),b=Date.parse((snapshot.ot||{}).transicion||'');if(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)>1000)return msg('LA REVISION VISIBLE CAMBIO. RECONSULTE.');
   if(!globalThis.crypto||typeof crypto.randomUUID!=='function')return msg('NAVEGADOR SIN UUID SEGURO. NO SE ENVIO LA SOLICITUD.','R120');
   p.operationId=crypto.randomUUID();
   let prep;
@@ -1425,7 +1434,8 @@ async function transact(p,label,observedState){
 }
 saveProgram=async function(){
   if(busy||refreshing)return;
-  if(!pilot){const p=recall(String(selectedId||''));if(p)return readReceipt(p,token());return legacyProgram.apply(this,arguments);}
+  const pending=recall(String(selectedId||''));if(pending){busy=true;try{return await readReceipt(pending,token());}finally{busy=false;}}
+  const original=()=>legacyProgram.apply(this,arguments);
   if(busy||refreshing)return;if(!selectedId||!selectedOT)return msg('SELECCIONE UNA OT');
   busy=true;
   try{
@@ -1438,12 +1448,13 @@ saveProgram=async function(){
     const date=val('programDate'),obs=val('programObs'),mins=armaR823OwnMinutes();
     if(!date)return msg('FECHA PROGRAMADA REQUERIDA');
     const p={idOT:id,kind:'PROGRAM',data:{FECHA_PROGRAMADA:date,OBSERVACION:obs,RECURSO_DISPONIBLE:state==='OTER',RESPONSABLE_TRANSICION_ID:String(responsible),personas:persons,OVERRIDE_CAPACIDAD:wants,JUSTIFICACION_OVERRIDE:why}};
-    await transact(p,'PROGRAMAR '+id+' PARA '+formatDate(date)+' // '+persons.length+' TECNICO(S) // '+mins+' MIN CADA UNO?',state);
+    await transact(p,'PROGRAMAR '+id+' PARA '+formatDate(date)+' // '+persons.length+' TECNICO(S) // '+mins+' MIN CADA UNO?',state,original);
   }finally{busy=false;}
 };
 submitTechnicalClose=async function(action){
   if(busy||refreshing)return;
-  if(!pilot){const p=recall(currentClose());if(p)return readReceipt(p,token());return legacyClose.apply(this,arguments);}
+  const pending=recall(currentClose());if(pending){busy=true;try{return await readReceipt(pending,token());}finally{busy=false;}}
+  const original=()=>legacyClose.apply(this,arguments);
   if(busy||refreshing||!technicalCloseCurrent||!technicalCloseCurrent.ot)return;
   busy=true;
   try{
@@ -1451,20 +1462,26 @@ submitTechnicalClose=async function(action){
     if(!person||!note)return msg('RESPONSABLE Y NOTA OBLIGATORIOS.','CIERRE TECNICO');
     if(!['CLOSE','REDOCUMENT','REPROGRAM'].includes(action))return;
     const createOT=chk('closeCreateOT'),createSR=chk('closeCreateSR'),createAction=chk('closeCreateAction'),otDescription=val('closeOTDesc').trim(),srDescription=val('closeSRDesc').trim(),actionDescription=val('closeActionDesc').trim(),otPriority=val('closeOTPriority')||'P3';
-    if(createOT||createSR||createAction)return msg('DERIVADOS FUERA DEL PILOTO. DESARME EL PILOTO EN BACKEND ANTES DE USAR R119.');
+    if(createAction){
+      if(action!=='CLOSE')return msg('LAS ACCIONES DERIVADAS SE CREAN UNICAMENTE AL CERRAR OTCT.');
+      if(!actionDescription||(createOT&&!otDescription)||(createSR&&!srDescription))return msg('DILIGENCIE LAS DESCRIPCIONES DE LOS DERIVADOS.');
+      const t=token();if(!await confirmArma('VALIDAR Y CERRAR '+id+' EN OTCT CON DERIVADOS?','CIERRE TECNICO'))return;
+      if(token()!==t||currentClose()!==id)return msg('LA OT O SESION CAMBIO. RECONSULTE.');
+      try{const r=await api('otTechnicalCloseAction',{idOT:id,closeAction:action,data:{idPersonaCierre:person,nota:note,createOT,createSR,createAction,otDescription,otPriority,srDescription,actionDescription}});
+        if(token()!==t||currentClose()!==id)return;
+        let text=(r.message||'CIERRE REGISTRADO');if(r.otCreated)text+=' // OT '+r.otCreated;if(r.srCreated)text+=' // SR '+r.srCreated;
+        if(r.actionCreated)text+=' // ACCION '+r.actionCreated;else text+=' // ACCION NO CONFIRMADA: '+String(r.actionError||'VERIFICAR TRAZABILIDAD');
+        msg(text,r.actionCreated?'CIERRE TECNICO COMPLETADO':'CIERRE REGISTRADO / ACCION PENDIENTE DE REVISION');technicalCloseCurrent=null;armaPostCommit(id,String(r.to||r.estado||'OTCT'),{advancePlanner:false,closeQueue:true});
+      }catch(e){msg(apiErrorText(e)+' // VERIFIQUE ESTADO Y DERIVADOS ANTES DE REPETIR.','CIERRE NO CONFIRMADO');}return;
+    }
+    if(createOT||createSR)return await original();
     if(action!=='CLOSE'&&(createOT||createSR||createAction))return msg('LOS DERIVADOS SE CREAN UNICAMENTE AL CERRAR OTCT.');
     if((createOT&&!otDescription)||(createSR&&!srDescription)||(createAction&&!actionDescription))return msg('DILIGENCIE LAS DESCRIPCIONES DE LOS DERIVADOS.');
     const p={idOT:id,kind:action,data:{idPersonaCierre:person,nota:note,createOT,createSR,createAction,otDescription,otPriority,srDescription,actionDescription}};
     const labels={CLOSE:'VALIDAR Y CERRAR '+id+' EN OTCT',REDOCUMENT:'DEVOLVER '+id+' A OTE',REPROGRAM:'ENVIAR '+id+' A OTRPR'};
-    await transact(p,labels[action]+'?',state);
+    await transact(p,labels[action]+'?',state,original);
   }finally{busy=false;}
 };
-// Consulta explícita de recibo; no reenvía escritura, no persiste payload ni token.
-function setup(){if(document.getElementById('got120receipt'))return;
-const toggle=document.createElement('button');toggle.type='button';toggle.id='got120toggle';toggle.textContent='PILOTO R120: OFF';toggle.style.cssText='position:fixed;left:15px;bottom:106px;z-index:8001;padding:10px 14px;border:0;border-radius:12px;background:#805500;color:white;font-weight:800';document.body.appendChild(toggle);
-toggle.onclick=async function(){if(busy||refreshing)return;if(pilot){pilot=false;snapshot=null;toggle.textContent='PILOTO R120: OFF';return;}const id=closeOpen()?currentClose():String(selectedId||'');if(!idOK(id))return msg('SELECCIONE UNA OT');const kind=closeOpen()?prompt('DECISION PILOTO: CLOSE, REDOCUMENT o REPROGRAM','CLOSE'):'PROGRAM';if(!['PROGRAM','CLOSE','REDOCUMENT','REPROGRAM'].includes(kind))return;busy=true;try{const t=token(),r=await api('r120OTPilotSnapshot',{idOT:id,kind});if(token()!==t||r.idOT!==id||r.kind!==kind)return;const o=r.ot||{};if(!await confirmArma('OT '+id+' / '+r.estado+' / '+String(o.descripcion||'')+' / '+String(o.minutos||0)+' min. REVISION '+String(o.transicion||'')+'. ¿Usar piloto '+kind+' para esta revision?','R120 PILOTO'))return;if(token()!==t)return;snapshot={idOT:id,kind,revision:r.revision,estado:r.estado,token:t};pilot=true;toggle.textContent='PILOTO R120: ON';}catch(e){msg(apiErrorText(e),'R120 PILOTO');}finally{busy=false;}};
-const b=document.createElement('button');b.type='button';b.id='got120receipt';b.textContent='RECIBO R120';b.style.cssText='position:fixed;left:15px;bottom:62px;z-index:8001;border:0;border-radius:12px;padding:10px 14px;background:#07579d;color:#fff;font-weight:800';document.body.appendChild(b);b.onclick=async function(){if(busy||refreshing)return;const id=closeOpen()?currentClose():String(selectedId||'');const p=recall(id);if(!p)return msg('SIN RECIBO PENDIENTE EN ESTA PESTANA PARA '+id);busy=true;try{await readReceipt(p,token());}finally{busy=false;}};}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();
 })();
 
 </script><!-- ARMA-GOT-R120-END -->
