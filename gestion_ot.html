@@ -56,6 +56,7 @@
 
 
 
+
 <!-- ARMA-GOT-V0742-VISUAL-BEGIN -->
 <style id="arma-got-v0742-visual-safe">
 /* ==========================================================================
@@ -967,6 +968,10 @@ if(document.readyState!=='loading')armaV0739StyleHero();
 
 
 
+
+
+
+
 <!-- ARMA-GOT-R067-TRACE-BEGIN -->
 <script id="arma-ot-traza-r067">
 
@@ -1372,12 +1377,18 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </script><!-- ARMA-GOT-R116-PDF-END -->
 <!-- ARMA-GOT-R120-BEGIN -->
 <script id="arma-got-r120">
-/* ARMA R120 - seleccion automatica del motor; sin controles flotantes ni reenvio ambiguo. */
+/* ARMA R120 - seleccion automatica del motor; UX simplificada; sin controles flotantes ni reenvio ambiguo. */
 (function(){
 'use strict';
 if(window.ARMA_GOT_R120)return;window.ARMA_GOT_R120=true;
 let busy=false,refreshing=false;
 const legacyProgram=saveProgram,legacyClose=submitTechnicalClose;
+const legacyMsg=msg;
+window.msg=function(text,title='A.R.M.A.'){
+  const body=String(text||'').toUpperCase(),head=String(title||'').toUpperCase();
+  if(head==='A.R.M.A. | GESTION OT'&&/ARRANQUE EN 10 SEGUNDOS/.test(body)){console.warn('ARMA_BOOT_TIMEOUT_SUPPRESSED',text);return;}
+  return legacyMsg.apply(this,arguments);
+};
 const idOK=id=>/^OT_[1-9][0-9]*$/.test(String(id||''));
 const val=id=>String((document.getElementById(id)||{}).value||'');
 const chk=id=>!!((document.getElementById(id)||{}).checked);
@@ -1387,24 +1398,42 @@ function key(id){return 'ARMA_R120_PENDING_'+String(session&&session.user||'').t
 function remember(p){try{const saved=JSON.stringify({operationId:p.operationId,idOT:p.idOT,kind:p.kind,hash:p.hash});sessionStorage.setItem(key(p.idOT),saved);return sessionStorage.getItem(key(p.idOT))===saved;}catch(_e){return false;}}
 function recall(id){try{const p=JSON.parse(sessionStorage.getItem(key(id))||'null');return p&&p.idOT===id?p:null;}catch(_e){return null;}}
 function forget(id){try{sessionStorage.removeItem(key(id));}catch(_e){}}
-function unknown(p){msg('OPERACION '+p.operationId+' // '+p.idOT+' SIN CONFIRMACION INEQUIVOCA. NO REPITA EL GUARDADO. PULSE EL MISMO CONTROL PARA CONSULTAR EL RECIBO, SIN REENVIAR LA ESCRITURA.','R120 | RESULTADO INDETERMINADO');}
+function unknown(p){msg('No se obtuvo una confirmacion definitiva para '+p.idOT+'. No repita el guardado. Reabra la OT y verifique el resultado.','OPERACION EN REVISION');}
 function sameContext(p,t){return token()===t&&(p.kind==='PROGRAM'?String(selectedId||'')===p.idOT:closeOpen()&&currentClose()===p.idOT);}
+function toast(text,title){
+  try{
+    let host=document.getElementById('arma-r120-toast-host');
+    if(!host){host=document.createElement('div');host.id='arma-r120-toast-host';host.style.cssText='position:fixed;right:18px;bottom:18px;z-index:12350;display:flex;flex-direction:column;gap:10px;pointer-events:none';document.body.appendChild(host);}
+    const box=document.createElement('div');
+    box.style.cssText='min-width:280px;max-width:460px;background:#ffffff;color:#0f172a;border-left:6px solid #16a34a;border-radius:14px;box-shadow:0 16px 38px rgba(2,6,23,.18);padding:14px 16px;font-family:Segoe UI,Arial,sans-serif;pointer-events:auto';
+    box.innerHTML=(title?('<div style="font-weight:800;color:#0b4f93;margin-bottom:4px">'+esc(title)+'</div>'):'')+'<div style="font-size:13px;line-height:1.35">'+esc(text)+'</div>';
+    host.appendChild(box);
+    setTimeout(()=>{box.style.transition='opacity .25s ease, transform .25s ease';box.style.opacity='0';box.style.transform='translateY(6px)';setTimeout(()=>box.remove(),260);},3200);
+  }catch(_e){msg(text,title||'OPERACION COMPLETADA');}
+}
+function committedText(p,x){
+  const base=p.kind==='PROGRAM'?'Programacion registrada para '+p.idOT+'.':p.kind==='CLOSE'?'Cierre tecnico registrado para '+p.idOT+'.':p.kind==='REDOCUMENT'?'La OT '+p.idOT+' fue devuelta a documentacion.':'La OT '+p.idOT+' fue enviada a reprogramacion.';
+  const extra=[];
+  if(x.otCreated)extra.push('Nueva OT: '+x.otCreated);
+  if(x.srCreated)extra.push('Nueva SR: '+x.srCreated);
+  if(x.actionCreated)extra.push('Accion: '+x.actionCreated);
+  if(x.capacityOverride)extra.push('Override de capacidad auditado');
+  if(x.pdfPending)extra.push('PDF en actualizacion');
+  return extra.length?base+' '+extra.join(' // '):base;
+}
+function progressLabel(kind){
+  return kind==='PROGRAM'?'Registrando programacion':kind==='CLOSE'?'Registrando cierre tecnico':kind==='REDOCUMENT'?'Registrando devolucion a documentacion':'Registrando reprogramacion';
+}
 function showReceipt(p,r,recovered){
   if(!r||r.operationId!==p.operationId||r.idOT!==p.idOT||r.kind!==p.kind||!p.hash||r.hash!==p.hash){unknown(p);return;}
   if(r.receiptStatus==='COMMITTED'){
     forget(p.idOT);const x=r.result||{};
-    let text=(x.message||'OPERACION REGISTRADA')+' // '+p.idOT+' // '+p.operationId;
-    if(x.otCreated)text+=' // NUEVA '+x.otCreated;
-    if(x.srCreated)text+=' // NUEVA '+x.srCreated;
-    if(x.actionCreated)text+=' // ACCION '+x.actionCreated;
-    if(x.capacityOverride)text+=' // OVERRIDE CAPACIDAD AUDITADO';
-    if(x.pdfPending)text+=' // PDF EN COLA';
     try{armaOTWorkspaceDrop(p.idOT);}catch(_e){}
-    msg(text,'OPERACION CONFIRMADA');
-    if(sameContext(p,token())){try{armaApplyCommittedState(p.idOT,x.estado);if(p.kind!=='PROGRAM'){technicalCloseCurrent=null;technicalCloseQueue=technicalCloseQueue.filter(z=>String(z.ID_OT||z.idOT||'')!==p.idOT);paintTechnicalCloseQueue();if(technicalCloseQueue.length)setTimeout(()=>{if(closeOpen()&&!technicalCloseCurrent)openOldestTechnicalClose();},180);else closeWork.textContent='NO HAY OTD PENDIENTES DE CIERRE.'; }else if(typeof plannerActive!=='undefined'&&plannerActive)setTimeout(()=>plannerNext(),180);}catch(_e){}}
+    if(sameContext(p,token())){try{armaApplyCommittedState(p.idOT,x.estado);if(p.kind!=='PROGRAM'){technicalCloseCurrent=null;technicalCloseQueue=technicalCloseQueue.filter(z=>String(z.ID_OT||z.idOT||'')!==p.idOT);paintTechnicalCloseQueue();if(technicalCloseQueue.length)setTimeout(()=>{if(closeOpen()&&!technicalCloseCurrent)openOldestTechnicalClose();},180);else closeWork.textContent='NO HAY OTD PENDIENTES DE CIERRE.';}else if(typeof plannerActive!=='undefined'&&plannerActive)setTimeout(()=>plannerNext(),180);}catch(_e){}}
+    toast(committedText(p,x),'Operacion completada');
     return;
   }
-  if(r.receiptStatus==='REJECTED'){forget(p.idOT);msg(String((r.result||{}).error||'SOLICITUD RECHAZADA')+' // NO SE CONFIRMO MUTACION. RECONSULTE.','R120 | RECHAZADA');return;}
+  if(r.receiptStatus==='REJECTED'){forget(p.idOT);msg(String((r.result||{}).error||'La solicitud fue rechazada.')+' Reconsulte la OT antes de intentar de nuevo.','OPERACION RECHAZADA');return;}
   unknown(p);
 }
 async function readReceipt(p,t){
@@ -1414,41 +1443,42 @@ async function readReceipt(p,t){
 async function transact(p,label,observedState,legacy){
   const t=token();if(!t||!idOK(p.idOT))return;
   const pending=recall(p.idOT);if(pending){await readReceipt(pending,t);return;}
-  let snapshot;try{snapshot=await api('r120OTPilotSnapshot',{idOT:p.idOT,kind:p.kind});}catch(e){return msg(apiErrorText(e),'NO FUE POSIBLE PREPARAR');}
-  if(!sameContext(p,t)||!snapshot||snapshot.idOT!==p.idOT||snapshot.kind!==p.kind||snapshot.estado!==observedState)return msg('LA OT O SESION CAMBIO. RECONSULTE.');
+  let snapshot;try{snapshot=await apiSilent('r120OTPilotSnapshot',{idOT:p.idOT,kind:p.kind});}catch(e){return msg(apiErrorText(e),'NO FUE POSIBLE PREPARAR');}
+  if(!sameContext(p,t)||!snapshot||snapshot.idOT!==p.idOT||snapshot.kind!==p.kind||snapshot.estado!==observedState)return msg('La OT o la sesion cambio. Reconsulte antes de continuar.','RECONSULTAR');
   if(snapshot.legacy===true)return legacy();
-  const shown=p.kind==='PROGRAM'?selectedOT:technicalCloseCurrent.ot;const a=Date.parse(shown.FECHA_ULTIMA_TRANSICION||''),b=Date.parse((snapshot.ot||{}).transicion||'');if(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)>1000)return msg('LA REVISION VISIBLE CAMBIO. RECONSULTE.');
-  if(!globalThis.crypto||typeof crypto.randomUUID!=='function')return msg('NAVEGADOR SIN UUID SEGURO. NO SE ENVIO LA SOLICITUD.','R120');
+  const shown=p.kind==='PROGRAM'?selectedOT:technicalCloseCurrent.ot;const a=Date.parse(shown.FECHA_ULTIMA_TRANSICION||''),b=Date.parse((snapshot.ot||{}).transicion||'');if(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)>1000)return msg('La revision visible cambio. Reconsulte antes de continuar.','RECONSULTAR');
+  if(!globalThis.crypto||typeof crypto.randomUUID!=='function')return msg('El navegador no dispone de un identificador seguro para registrar la operacion.','OPERACION NO ENVIADA');
   p.operationId=crypto.randomUUID();
   let prep;
-  try{prep=await api('r120OTPrepare',{idOT:p.idOT,kind:p.kind,operationId:p.operationId,data:p.data,observedRevision:snapshot.revision});}
-  catch(e){return msg(apiErrorText(e),'R120 | PREPARACION NO DISPONIBLE');}
-  if(!sameContext(p,t)||prep.idOT!==p.idOT||prep.kind!==p.kind||prep.operationId!==p.operationId||!(/^[0-9a-f]{64}$/.test(String(prep.hash||'')))||!(/^[0-9a-f]{64}$/.test(String(prep.revision||'')))||String(prep.estado)!==String(observedState))return msg('LA OT O LA SESION CAMBIO. RECONSULTE ANTES DE GUARDAR.','R120 | RECONSULTAR');
-  if(!(await confirmArma(label,'A.R.M.A. | R120')))return;
-  if(!sameContext(p,t))return msg('CAMBIO LA OT O LA SESION. NO SE ENVIO LA SOLICITUD.','R120');
-  p.revision=prep.revision;p.hash=prep.hash;if(!remember(p))return msg('NO SE PUDO CONSERVAR EL RECIBO LOCAL. NO SE ENVIO EL GUARDADO.','R120');
+  try{prep=await apiSilent('r120OTPrepare',{idOT:p.idOT,kind:p.kind,operationId:p.operationId,data:p.data,observedRevision:snapshot.revision});}
+  catch(e){return msg(apiErrorText(e),'PREPARACION NO DISPONIBLE');}
+  if(!sameContext(p,t)||prep.idOT!==p.idOT||prep.kind!==p.kind||prep.operationId!==p.operationId||!(/^[0-9a-f]{64}$/.test(String(prep.hash||'')))||!(/^[0-9a-f]{64}$/.test(String(prep.revision||'')))||String(prep.estado)!==String(observedState))return msg('La OT o la sesion cambio. Reconsulte antes de guardar.','RECONSULTAR');
+  if(!(await confirmArma(label,'A.R.M.A. | Confirmar operacion')))return;
+  if(!sameContext(p,t))return msg('La OT o la sesion cambio. No se envio la solicitud.','OPERACION CANCELADA');
+  p.revision=prep.revision;p.hash=prep.hash;if(!remember(p))return msg('No se pudo conservar la referencia local de la operacion. No se envio el guardado.','OPERACION CANCELADA');
   const start=performance.now();
-  try{const res=await api('r120OTCommit',p);if(token()===t)showReceipt(p,res,false);}
+  showLoad(progressLabel(p.kind));
+  try{const res=await apiSilent('r120OTCommit',p);if(token()===t)showReceipt(p,res,false);}
   catch(e){if(token()===t)await readReceipt(p,t);}
-  finally{console.info('ARMA_R120_CLIENT',JSON.stringify({operationId:p.operationId,kind:p.kind,ms:Math.round(performance.now()-start)}));}
+  finally{hideLoad();console.info('ARMA_R120_CLIENT',JSON.stringify({operationId:p.operationId,kind:p.kind,ms:Math.round(performance.now()-start)}));}
 }
 saveProgram=async function(){
   if(busy||refreshing)return;
   const pending=recall(String(selectedId||''));if(pending){busy=true;try{return await readReceipt(pending,token());}finally{busy=false;}}
   const original=()=>legacyProgram.apply(this,arguments);
-  if(busy||refreshing)return;if(!selectedId||!selectedOT)return msg('SELECCIONE UNA OT');
+  if(busy||refreshing)return;if(!selectedId||!selectedOT)return msg('Seleccione una OT.','PROGRAMACION');
   busy=true;
   try{
     const id=String(selectedId),state=String(selectedOT.ESTADO_OT||''),responsible=transitionResponsibleId();if(!responsible)return;
-    if(!availability.length)return msg('CONFIRME LA FECHA Y CONSULTE DISPONIBILIDAD');
-    const checks=[...document.querySelectorAll('.person-check:checked')],persons=checks.map(x=>({ID_PERSONA:String(x.value)}));if(!persons.length)return msg('SELECCIONE AL MENOS UNA PERSONA');
+    if(!availability.length)return msg('Confirme la fecha y consulte disponibilidad.','PROGRAMACION');
+    const checks=[...document.querySelectorAll('.person-check:checked')],persons=checks.map(x=>({ID_PERSONA:String(x.value)}));if(!persons.length)return msg('Seleccione al menos una persona.','PROGRAMACION');
     const over=checks.some(x=>{const row=x.closest('.person-row');return row&&row.dataset.over==='1';}),wants=chk('capacityOverride'),why=val('capacityOverrideReason').trim();
-    if(over&&!wants)return msg('CAPACIDAD INSUFICIENTE. SELECCIONE OTRO TECNICO O USE OVERRIDE AUTORIZADO.');
-    if(wants&&why.length<10)return msg('EL OVERRIDE REQUIERE JUSTIFICACION DE AL MENOS 10 CARACTERES.');
+    if(over&&!wants)return msg('Capacidad insuficiente. Seleccione otro tecnico o utilice un override autorizado.','PROGRAMACION');
+    if(wants&&why.length<10)return msg('El override requiere una justificacion de al menos 10 caracteres.','PROGRAMACION');
     const date=val('programDate'),obs=val('programObs'),mins=armaR823OwnMinutes();
-    if(!date)return msg('FECHA PROGRAMADA REQUERIDA');
+    if(!date)return msg('La fecha programada es obligatoria.','PROGRAMACION');
     const p={idOT:id,kind:'PROGRAM',data:{FECHA_PROGRAMADA:date,OBSERVACION:obs,RECURSO_DISPONIBLE:state==='OTER',RESPONSABLE_TRANSICION_ID:String(responsible),personas:persons,OVERRIDE_CAPACIDAD:wants,JUSTIFICACION_OVERRIDE:why}};
-    await transact(p,'PROGRAMAR '+id+' PARA '+formatDate(date)+' // '+persons.length+' TECNICO(S) // '+mins+' MIN CADA UNO?',state,original);
+    await transact(p,'¿Confirma la programacion de '+id+' para el '+formatDate(date)+' con '+persons.length+' tecnico(s) y '+mins+' minutos por persona?',state,original);
   }finally{busy=false;}
 };
 submitTechnicalClose=async function(action){
@@ -1459,27 +1489,30 @@ submitTechnicalClose=async function(action){
   busy=true;
   try{
     const id=currentClose(),state=String(technicalCloseCurrent.ot.ESTADO_OT||''),person=val('closePerson'),note=val('closeNote').trim();
-    if(!person||!note)return msg('RESPONSABLE Y NOTA OBLIGATORIOS.','CIERRE TECNICO');
+    if(!person||!note)return msg('Responsable y nota son obligatorios.','CIERRE TECNICO');
     if(!['CLOSE','REDOCUMENT','REPROGRAM'].includes(action))return;
     const createOT=chk('closeCreateOT'),createSR=chk('closeCreateSR'),createAction=chk('closeCreateAction'),otDescription=val('closeOTDesc').trim(),srDescription=val('closeSRDesc').trim(),actionDescription=val('closeActionDesc').trim(),otPriority=val('closeOTPriority')||'P3';
     if(createAction){
-      if(action!=='CLOSE')return msg('LAS ACCIONES DERIVADAS SE CREAN UNICAMENTE AL CERRAR OTCT.');
-      if(!actionDescription||(createOT&&!otDescription)||(createSR&&!srDescription))return msg('DILIGENCIE LAS DESCRIPCIONES DE LOS DERIVADOS.');
-      const t=token();if(!await confirmArma('VALIDAR Y CERRAR '+id+' EN OTCT CON DERIVADOS?','CIERRE TECNICO'))return;
-      if(token()!==t||currentClose()!==id)return msg('LA OT O SESION CAMBIO. RECONSULTE.');
-      try{const r=await api('otTechnicalCloseAction',{idOT:id,closeAction:action,data:{idPersonaCierre:person,nota:note,createOT,createSR,createAction,otDescription,otPriority,srDescription,actionDescription}});
+      if(action!=='CLOSE')return msg('Las acciones derivadas solo se crean al cerrar tecnicamente la OT.','CIERRE TECNICO');
+      if(!actionDescription||(createOT&&!otDescription)||(createSR&&!srDescription))return msg('Diligencie las descripciones de los derivados.','CIERRE TECNICO');
+      const t=token();if(!await confirmArma('¿Confirma el cierre tecnico de '+id+' con derivados?','A.R.M.A. | Confirmar operacion'))return;
+      if(token()!==t||currentClose()!==id)return msg('La OT o la sesion cambio. Reconsulte antes de continuar.','RECONSULTAR');
+      showLoad('Registrando cierre tecnico');
+      try{const r=await apiSilent('otTechnicalCloseAction',{idOT:id,closeAction:action,data:{idPersonaCierre:person,nota:note,createOT,createSR,createAction,otDescription,otPriority,srDescription,actionDescription}});
         if(token()!==t||currentClose()!==id)return;
-        let text=(r.message||'CIERRE REGISTRADO');if(r.otCreated)text+=' // OT '+r.otCreated;if(r.srCreated)text+=' // SR '+r.srCreated;
-        if(r.actionCreated)text+=' // ACCION '+r.actionCreated;else text+=' // ACCION NO CONFIRMADA: '+String(r.actionError||'VERIFICAR TRAZABILIDAD');
-        msg(text,r.actionCreated?'CIERRE TECNICO COMPLETADO':'CIERRE REGISTRADO / ACCION PENDIENTE DE REVISION');technicalCloseCurrent=null;armaPostCommit(id,String(r.to||r.estado||'OTCT'),{advancePlanner:false,closeQueue:true});
-      }catch(e){msg(apiErrorText(e)+' // VERIFIQUE ESTADO Y DERIVADOS ANTES DE REPETIR.','CIERRE NO CONFIRMADO');}return;
+        let text='Cierre tecnico registrado para '+id+'.';if(r.otCreated)text+=' Nueva OT: '+r.otCreated+'.';if(r.srCreated)text+=' Nueva SR: '+r.srCreated+'.';
+        if(r.actionCreated)text+=' Accion: '+r.actionCreated+'.';else text+=' La accion derivada requiere revision.';
+        toast(text,'Operacion completada');technicalCloseCurrent=null;armaPostCommit(id,String(r.to||r.estado||'OTCT'),{advancePlanner:false,closeQueue:true});
+      }catch(e){msg(apiErrorText(e)+' Verifique el estado antes de repetir.','CIERRE NO CONFIRMADO');}
+      finally{hideLoad();}
+      return;
     }
     if(createOT||createSR)return await original();
-    if(action!=='CLOSE'&&(createOT||createSR||createAction))return msg('LOS DERIVADOS SE CREAN UNICAMENTE AL CERRAR OTCT.');
-    if((createOT&&!otDescription)||(createSR&&!srDescription)||(createAction&&!actionDescription))return msg('DILIGENCIE LAS DESCRIPCIONES DE LOS DERIVADOS.');
+    if(action!=='CLOSE'&&(createOT||createSR||createAction))return msg('Los derivados solo se crean al cerrar tecnicamente la OT.','CIERRE TECNICO');
+    if((createOT&&!otDescription)||(createSR&&!srDescription)||(createAction&&!actionDescription))return msg('Diligencie las descripciones de los derivados.','CIERRE TECNICO');
     const p={idOT:id,kind:action,data:{idPersonaCierre:person,nota:note,createOT,createSR,createAction,otDescription,otPriority,srDescription,actionDescription}};
-    const labels={CLOSE:'VALIDAR Y CERRAR '+id+' EN OTCT',REDOCUMENT:'DEVOLVER '+id+' A OTE',REPROGRAM:'ENVIAR '+id+' A OTRPR'};
-    await transact(p,labels[action]+'?',state,original);
+    const labels={CLOSE:'¿Confirma el cierre tecnico de '+id+'?',REDOCUMENT:'¿Confirma devolver la OT '+id+' a documentacion?',REPROGRAM:'¿Confirma enviar la OT '+id+' a reprogramacion?'};
+    await transact(p,labels[action],state,original);
   }finally{busy=false;}
 };
 })();
