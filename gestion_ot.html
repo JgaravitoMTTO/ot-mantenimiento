@@ -54,6 +54,7 @@
 
 
 
+
 <!-- ARMA-GOT-V0742-VISUAL-BEGIN -->
 <style id="arma-got-v0742-visual-safe">
 /* ==========================================================================
@@ -958,6 +959,9 @@ if(document.readyState!=='loading')armaV0739StyleHero();
 
 
 
+
+
+
 <!-- ARMA-GOT-R067-TRACE-BEGIN -->
 <script id="arma-ot-traza-r067">
 
@@ -1355,10 +1359,113 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <!-- ARMA-GOT-R116-PDF-BEGIN -->
 <script id="arma-got-r116-pdf">
 (function(){'use strict';if(window.ARMA_GOT_R116_PDF)return;window.ARMA_GOT_R116_PDF=true;
-function current(){try{if(typeof technicalCloseCurrent!=='undefined'&&technicalCloseCurrent&&technicalCloseCurrent.ot&&typeof selectedId!=='undefined'&&!selectedId)return String(technicalCloseCurrent.ot.ID_OT||'');return typeof selectedId!=='undefined'?String(selectedId||''):'';}catch(e){return '';}}
+function current(){try{if(typeof closeAssistantModal!=='undefined'&&!closeAssistantModal.classList.contains('hidden')&&technicalCloseCurrent&&technicalCloseCurrent.ot)return String(technicalCloseCurrent.ot.ID_OT||'');return typeof selectedId!=='undefined'?String(selectedId||''):'';}catch(e){return '';}}
 function init(){if(document.getElementById('got116pdf'))return;const b=document.createElement('button');b.type='button';b.id='got116pdf';b.textContent='ESTADO PDF OT';b.style.cssText='position:fixed;left:15px;bottom:18px;z-index:8001;border:0;border-radius:12px;padding:12px 16px;background:#07579d;color:white;font-weight:800';document.body.appendChild(b);
 b.addEventListener('click',async()=>{const id=current();if(!/^OT_[1-9][0-9]*$/.test(id)){alert('SELECCIONE UNA OT EN GESTION.');return;}b.disabled=true;try{const r=await apiSilent('pdfJobStatus',{docType:'OT',docId:id});const t=id+' // '+String(r.jobStatus||'SIN ESTADO')+(r.jobError?' // '+String(r.jobError):'');if(typeof msg==='function')msg(t,'ESTADO PDF OT');else alert(t);}catch(e){alert('PDF '+id+' // '+String(e.message||e));}finally{b.disabled=false;}});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();})();
 
 </script><!-- ARMA-GOT-R116-PDF-END -->
+<!-- ARMA-GOT-R120-BEGIN -->
+<script id="arma-got-r120">
+/* ARMA R120 - piloto explicito: fuera del modo piloto se conserva R119; nunca reenvia una operacion ambigua. */
+(function(){
+'use strict';
+if(window.ARMA_GOT_R120)return;window.ARMA_GOT_R120=true;
+let busy=false,refreshing=false,pilot=false,snapshot=null;
+const legacyProgram=saveProgram,legacyClose=submitTechnicalClose;
+const idOK=id=>/^OT_[1-9][0-9]*$/.test(String(id||''));
+const val=id=>String((document.getElementById(id)||{}).value||'');
+const chk=id=>!!((document.getElementById(id)||{}).checked);
+const closeOpen=()=>typeof closeAssistantModal!=='undefined'&&!closeAssistantModal.classList.contains('hidden');
+const currentClose=()=>String(technicalCloseCurrent&&technicalCloseCurrent.ot&&technicalCloseCurrent.ot.ID_OT||'');
+function key(id){return 'ARMA_R120_PENDING_'+String(session&&session.user||'').toUpperCase()+'_'+id;}
+function remember(p){try{const saved=JSON.stringify({operationId:p.operationId,idOT:p.idOT,kind:p.kind,hash:p.hash});sessionStorage.setItem(key(p.idOT),saved);return sessionStorage.getItem(key(p.idOT))===saved;}catch(_e){return false;}}
+function recall(id){try{const p=JSON.parse(sessionStorage.getItem(key(id))||'null');return p&&p.idOT===id?p:null;}catch(_e){return null;}}
+function forget(id){try{sessionStorage.removeItem(key(id));}catch(_e){}}
+function unknown(p){msg('OPERACION '+p.operationId+' // '+p.idOT+' SIN CONFIRMACION INEQUIVOCA. NO REPITA EL GUARDADO. CONSULTE RECIBO O SOLICITE CONCILIACION.','R120 | RESULTADO INDETERMINADO');}
+function sameContext(p,t){return token()===t&&(p.kind==='PROGRAM'?String(selectedId||'')===p.idOT:closeOpen()&&currentClose()===p.idOT);}
+function showReceipt(p,r,recovered){
+  if(!r||r.operationId!==p.operationId||r.idOT!==p.idOT||r.kind!==p.kind||!p.hash||r.hash!==p.hash){unknown(p);return;}
+  if(r.receiptStatus==='COMMITTED'){
+    forget(p.idOT);const x=r.result||{};
+    let text=(x.message||'OPERACION REGISTRADA')+' // '+p.idOT+' // '+p.operationId;
+    if(x.otCreated)text+=' // NUEVA '+x.otCreated;
+    if(x.srCreated)text+=' // NUEVA '+x.srCreated;
+    if(x.actionCreated)text+=' // ACCION '+x.actionCreated;
+    if(x.capacityOverride)text+=' // OVERRIDE CAPACIDAD AUDITADO';
+    if(x.pdfPending)text+=' // PDF EN COLA';
+    try{armaOTWorkspaceDrop(p.idOT);}catch(_e){}
+    pilot=false;snapshot=null;const toggle=document.getElementById('got120toggle');if(toggle)toggle.textContent='PILOTO R120: OFF';
+    msg(text+' // SINCRONIZACION EN COLA. ESPERE DONE Y CONCILIE EN APPS SCRIPT ANTES DE OPERAR ESTA OT.','R120 | RECIBO CONFIRMADO');return;
+  }
+  if(r.receiptStatus==='REJECTED'){forget(p.idOT);msg(String((r.result||{}).error||'SOLICITUD RECHAZADA')+' // NO SE CONFIRMO MUTACION. RECONSULTE.','R120 | RECHAZADA');return;}
+  unknown(p);
+}
+async function readReceipt(p,t){
+  try{const r=await apiSilent('r120OTReceipt',{idOT:p.idOT,kind:p.kind,operationId:p.operationId,hash:p.hash});if(token()===t)showReceipt(p,r,true);}
+  catch(_e){if(token()===t)unknown(p);}
+}
+async function transact(p,label,observedState){
+  const t=token();if(!t||!idOK(p.idOT))return;
+  const pending=recall(p.idOT);if(pending){await readReceipt(pending,t);return;}
+  if(!snapshot||snapshot.idOT!==p.idOT||snapshot.kind!==p.kind||snapshot.estado!==observedState||snapshot.token!==t)return msg('ACTIVE PILOTO Y CAPTURE LA REVISION DE ESTA OT.','R120');
+  if(!globalThis.crypto||typeof crypto.randomUUID!=='function')return msg('NAVEGADOR SIN UUID SEGURO. NO SE ENVIO LA SOLICITUD.','R120');
+  p.operationId=crypto.randomUUID();
+  let prep;
+  try{prep=await api('r120OTPrepare',{idOT:p.idOT,kind:p.kind,operationId:p.operationId,data:p.data,observedRevision:snapshot.revision});}
+  catch(e){return msg(apiErrorText(e),'R120 | PREPARACION NO DISPONIBLE');}
+  if(!sameContext(p,t)||prep.idOT!==p.idOT||prep.kind!==p.kind||prep.operationId!==p.operationId||!(/^[0-9a-f]{64}$/.test(String(prep.hash||'')))||!(/^[0-9a-f]{64}$/.test(String(prep.revision||'')))||String(prep.estado)!==String(observedState))return msg('LA OT O LA SESION CAMBIO. RECONSULTE ANTES DE GUARDAR.','R120 | RECONSULTAR');
+  if(!(await confirmArma(label,'A.R.M.A. | R120')))return;
+  if(!sameContext(p,t))return msg('CAMBIO LA OT O LA SESION. NO SE ENVIO LA SOLICITUD.','R120');
+  p.revision=prep.revision;p.hash=prep.hash;if(!remember(p))return msg('NO SE PUDO CONSERVAR EL RECIBO LOCAL. NO SE ENVIO EL GUARDADO.','R120');
+  const start=performance.now();
+  try{const res=await api('r120OTCommit',p);if(token()===t)showReceipt(p,res,false);}
+  catch(e){if(token()===t)await readReceipt(p,t);}
+  finally{console.info('ARMA_R120_CLIENT',JSON.stringify({operationId:p.operationId,kind:p.kind,ms:Math.round(performance.now()-start)}));}
+}
+saveProgram=async function(){
+  if(busy||refreshing)return;
+  if(!pilot){const p=recall(String(selectedId||''));if(p)return readReceipt(p,token());return legacyProgram.apply(this,arguments);}
+  if(busy||refreshing)return;if(!selectedId||!selectedOT)return msg('SELECCIONE UNA OT');
+  busy=true;
+  try{
+    const id=String(selectedId),state=String(selectedOT.ESTADO_OT||''),responsible=transitionResponsibleId();if(!responsible)return;
+    if(!availability.length)return msg('CONFIRME LA FECHA Y CONSULTE DISPONIBILIDAD');
+    const checks=[...document.querySelectorAll('.person-check:checked')],persons=checks.map(x=>({ID_PERSONA:String(x.value)}));if(!persons.length)return msg('SELECCIONE AL MENOS UNA PERSONA');
+    const over=checks.some(x=>{const row=x.closest('.person-row');return row&&row.dataset.over==='1';}),wants=chk('capacityOverride'),why=val('capacityOverrideReason').trim();
+    if(over&&!wants)return msg('CAPACIDAD INSUFICIENTE. SELECCIONE OTRO TECNICO O USE OVERRIDE AUTORIZADO.');
+    if(wants&&why.length<10)return msg('EL OVERRIDE REQUIERE JUSTIFICACION DE AL MENOS 10 CARACTERES.');
+    const date=val('programDate'),obs=val('programObs'),mins=armaR823OwnMinutes();
+    if(!date)return msg('FECHA PROGRAMADA REQUERIDA');
+    const p={idOT:id,kind:'PROGRAM',data:{FECHA_PROGRAMADA:date,OBSERVACION:obs,RECURSO_DISPONIBLE:state==='OTER',RESPONSABLE_TRANSICION_ID:String(responsible),personas:persons,OVERRIDE_CAPACIDAD:wants,JUSTIFICACION_OVERRIDE:why}};
+    await transact(p,'PROGRAMAR '+id+' PARA '+formatDate(date)+' // '+persons.length+' TECNICO(S) // '+mins+' MIN CADA UNO?',state);
+  }finally{busy=false;}
+};
+submitTechnicalClose=async function(action){
+  if(busy||refreshing)return;
+  if(!pilot){const p=recall(currentClose());if(p)return readReceipt(p,token());return legacyClose.apply(this,arguments);}
+  if(busy||refreshing||!technicalCloseCurrent||!technicalCloseCurrent.ot)return;
+  busy=true;
+  try{
+    const id=currentClose(),state=String(technicalCloseCurrent.ot.ESTADO_OT||''),person=val('closePerson'),note=val('closeNote').trim();
+    if(!person||!note)return msg('RESPONSABLE Y NOTA OBLIGATORIOS.','CIERRE TECNICO');
+    if(!['CLOSE','REDOCUMENT','REPROGRAM'].includes(action))return;
+    const createOT=chk('closeCreateOT'),createSR=chk('closeCreateSR'),createAction=chk('closeCreateAction'),otDescription=val('closeOTDesc').trim(),srDescription=val('closeSRDesc').trim(),actionDescription=val('closeActionDesc').trim(),otPriority=val('closeOTPriority')||'P3';
+    if(createOT||createSR||createAction)return msg('DERIVADOS FUERA DEL PILOTO. DESARME EL PILOTO EN BACKEND ANTES DE USAR R119.');
+    if(action!=='CLOSE'&&(createOT||createSR||createAction))return msg('LOS DERIVADOS SE CREAN UNICAMENTE AL CERRAR OTCT.');
+    if((createOT&&!otDescription)||(createSR&&!srDescription)||(createAction&&!actionDescription))return msg('DILIGENCIE LAS DESCRIPCIONES DE LOS DERIVADOS.');
+    const p={idOT:id,kind:action,data:{idPersonaCierre:person,nota:note,createOT,createSR,createAction,otDescription,otPriority,srDescription,actionDescription}};
+    const labels={CLOSE:'VALIDAR Y CERRAR '+id+' EN OTCT',REDOCUMENT:'DEVOLVER '+id+' A OTE',REPROGRAM:'ENVIAR '+id+' A OTRPR'};
+    await transact(p,labels[action]+'?',state);
+  }finally{busy=false;}
+};
+// Consulta explícita de recibo; no reenvía escritura, no persiste payload ni token.
+function setup(){if(document.getElementById('got120receipt'))return;
+const toggle=document.createElement('button');toggle.type='button';toggle.id='got120toggle';toggle.textContent='PILOTO R120: OFF';toggle.style.cssText='position:fixed;left:15px;bottom:106px;z-index:8001;padding:10px 14px;border:0;border-radius:12px;background:#805500;color:white;font-weight:800';document.body.appendChild(toggle);
+toggle.onclick=async function(){if(busy||refreshing)return;if(pilot){pilot=false;snapshot=null;toggle.textContent='PILOTO R120: OFF';return;}const id=closeOpen()?currentClose():String(selectedId||'');if(!idOK(id))return msg('SELECCIONE UNA OT');const kind=closeOpen()?prompt('DECISION PILOTO: CLOSE, REDOCUMENT o REPROGRAM','CLOSE'):'PROGRAM';if(!['PROGRAM','CLOSE','REDOCUMENT','REPROGRAM'].includes(kind))return;busy=true;try{const t=token(),r=await api('r120OTPilotSnapshot',{idOT:id,kind});if(token()!==t||r.idOT!==id||r.kind!==kind)return;const o=r.ot||{};if(!await confirmArma('OT '+id+' / '+r.estado+' / '+String(o.descripcion||'')+' / '+String(o.minutos||0)+' min. REVISION '+String(o.transicion||'')+'. ¿Usar piloto '+kind+' para esta revision?','R120 PILOTO'))return;if(token()!==t)return;snapshot={idOT:id,kind,revision:r.revision,estado:r.estado,token:t};pilot=true;toggle.textContent='PILOTO R120: ON';}catch(e){msg(apiErrorText(e),'R120 PILOTO');}finally{busy=false;}};
+const b=document.createElement('button');b.type='button';b.id='got120receipt';b.textContent='RECIBO R120';b.style.cssText='position:fixed;left:15px;bottom:62px;z-index:8001;border:0;border-radius:12px;padding:10px 14px;background:#07579d;color:#fff;font-weight:800';document.body.appendChild(b);b.onclick=async function(){if(busy||refreshing)return;const id=closeOpen()?currentClose():String(selectedId||'');const p=recall(id);if(!p)return msg('SIN RECIBO PENDIENTE EN ESTA PESTANA PARA '+id);busy=true;try{await readReceipt(p,token());}finally{busy=false;}};}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();
+})();
+
+</script><!-- ARMA-GOT-R120-END -->
 </body></html>
