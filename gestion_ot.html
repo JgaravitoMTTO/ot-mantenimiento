@@ -61,6 +61,7 @@
 
 
 
+
 <!-- ARMA-GOT-V0742-VISUAL-BEGIN -->
 <style id="arma-got-v0742-visual-safe">
 /* ==========================================================================
@@ -992,6 +993,10 @@ if(document.readyState!=='loading')armaV0739StyleHero();
 
 
 
+
+
+
+
 <!-- ARMA-GOT-R067-TRACE-BEGIN -->
 <script id="arma-ot-traza-r067">
 
@@ -1505,7 +1510,7 @@ async function refillCloseSnapshot(t,trace){
     if(technicalCloseQueue.length)await openOldestTechnicalClose();else{closeWork.textContent='SIN MAS OTD EN ESTA COLA. ACTUALICE PARA CONSULTAR NUEVOS REGISTROS.';if(trace){trace.expectNext=false;trace.nextResult='COLA AGOTADA';tracePaint(trace);traceLog(trace,'QUEUE_EMPTY');}}
   }catch(e){if(epoch===closeSnapshotEpoch&&token()===t&&closeOpen()){closeWork.textContent='NO FUE POSIBLE ACTUALIZAR LA COLA. USE ACTUALIZAR.';if(trace){trace.expectNext=false;trace.nextResult='COLA NO CONFIRMADA';tracePaint(trace);}}}finally{refreshing=false;}
 }
-function closeTiming(trace,r){if(!trace||!r)return;if(Number.isFinite(r.r120RouteMs))trace.steps.push({name:'BACKEND ruta completa',note:'servidor (incluido en llamada)',start:0,end:r.r120RouteMs});const keys=['authAndReadMs','tablesMs','preflightEndMs','finalAuthEndMs','dispatchMs','batchEndMs','receiptEndMs','legacyValidationMs','legacyRemainingMs','totalMs'];const m=r.r120Timing||{};for(const k of keys)if(Number.isFinite(m[k]))trace.steps.push({name:'BACKEND '+k,note:'hito servidor (no sumar)',start:0,end:m[k]});}
+function closeTiming(trace,r){if(!trace||!r)return;if(Number.isFinite(r.r120RouteMs))trace.steps.push({name:'BACKEND ruta completa',note:'servidor (incluido en llamada)',start:0,end:r.r120RouteMs});const keys=['authAndReadMs','tablesMs','preflightEndMs','finalAuthEndMs','dispatchMs','batchEndMs','receiptEndMs','legacyValidationMs','legacySchemaMs','legacyCloserMs','legacyLeaseMs','legacyRecheckMs','legacyLockWaitMs','legacyReadLockedMs','legacyFinalAuthMs','legacyWriteOTMs','legacyClosureRowMs','legacyHistoryMs','legacyFlushMs','legacyInvalidationMs','legacyLockHoldMs','legacyLeaseReleaseMs','legacyFastSyncMs','legacyPdfEnqueueMs','legacyRemainingMs','totalMs'];const m=r.r120Timing||{};for(const k of keys)if(Number.isFinite(m[k]))trace.steps.push({name:'BACKEND '+k,note:'hito servidor (no sumar)',start:0,end:m[k]});}
 function showReceipt(p,r,recovered){
   if(!r||r.operationId!==p.operationId||r.idOT!==p.idOT||r.kind!==p.kind||!p.hash||r.hash!==p.hash){unknown(p);return;}
   if(r.receiptStatus==='COMMITTED'){
@@ -1566,15 +1571,15 @@ saveProgram=async function(){
 // Precarga de una sola OTD: lectura normal con sesion, identidad y caducidad.
 // No se adelanta la escritura ni la autorizacion. La preparacion posterior relee la OT canonica.
 if(typeof renderTechnicalClose==='function'&&typeof openTechnicalCloseOT==='function'){
-  const renderOriginal=renderTechnicalClose;let warm=null,nav=0;
+  const renderOriginal=renderTechnicalClose;let warm=null,nav=0;const WARM_TTL_MS=90000;
   const valid=(d,id)=>!!(d&&d.ok===true&&d.ot&&String(d.ot.ID_OT)===id&&String(d.ot.ESTADO_OT)==='OTD');
   function nextWarm(){
     const id=currentClose(),t=token();if(!closeOpen()||!idOK(id)||!t)return;
     const next=(technicalCloseQueue||[]).find(z=>idOK(String(z.ID_OT||''))&&String(z.ID_OT)!==id);
     if(!next)return;const target=String(next.ID_OT);
-    if(warm&&warm.id===target&&warm.token===t&&(!warm.done||(warm.detail&&performance.now()-warm.at<=45000)))return;
-    const w={id:target,token:t,done:false,at:0,detail:null,started:performance.now(),ms:null};warm=w;
-    w.promise=Promise.resolve().then(()=>apiSilent('r120OTClosePrefetch',{idOT:target})).then(d=>{w.detail=valid(d,target)&&/^[0-9a-f]{64}$/.test(String(d.r120PrefetchRevision||''))?d:null;return w.detail;},()=>null).finally(()=>{w.done=true;w.at=performance.now();w.ms=traceMs(w.at-w.started);});
+    if(warm&&warm.id===target&&warm.token===t&&(!warm.done||(warm.detail&&performance.now()-warm.at<=WARM_TTL_MS)))return;
+    const w={id:target,token:t,done:false,at:0,detail:null,started:performance.now(),ms:null,status:'PENDING'};warm=w;
+    w.promise=Promise.resolve().then(()=>apiSilent('r120OTClosePrefetch',{idOT:target})).then(d=>{w.detail=valid(d,target)&&/^[0-9a-f]{64}$/.test(String(d.r120PrefetchRevision||''))?d:null;w.status=w.detail?'READY':'REJECTED';return w.detail;},e=>{w.status='REJECTED';return null;}).finally(()=>{w.done=true;w.at=performance.now();w.ms=traceMs(w.at-w.started);});
   }
   renderTechnicalClose=function(d){const r=renderOriginal.apply(this,arguments);nextWarm();return r;};
   openTechnicalCloseOT=async function(id,forceFresh=false){
@@ -1583,7 +1588,12 @@ if(typeof renderTechnicalClose==='function'&&typeof openTechnicalCloseOT==='func
     technicalCloseCurrent=null;closeWork.textContent='Cargando '+id+'...';
     let cached=false,renderStep=null;
     try{
-      let d=null;if(!forceFresh&&warm&&warm.id===id&&warm.token===t&&(!warm.done||performance.now()-warm.at<=45000)){const w=warm;warm=null;const step=traceBegin(trace,'r120OTClosePrefetch',w.done?'Precarga disponible':'Esperando precarga iniciada');try{d=w.done?w.detail:await Promise.race([w.promise,new Promise(resolve=>setTimeout(()=>resolve(null),750))]);cached=valid(d,id);}finally{traceEnd(trace,step,(cached?'HIT':'MISS')+' | Solicitud previa: '+traceSec(w.ms));}}
+      let d=null;const w=warm&&warm.id===id&&warm.token===t?warm:null;let why=forceFresh?'FORCE_FRESH':w?(w.done&&performance.now()-w.at>WARM_TTL_MS?'EXPIRED':w.done&&!w.detail?'REJECTED':'CANDIDATE'):'MISS';
+      if(w&&!forceFresh){warm=null;}
+      const step=traceBegin(trace,'r120OTClosePrefetch',why);
+      try{if(why==='CANDIDATE'){d=w.done?w.detail:await Promise.race([w.promise,new Promise(resolve=>setTimeout(()=>resolve(null),750))]);cached=valid(d,id)&&/^[0-9a-f]{64}$/.test(String(d.r120PrefetchRevision||''));why=cached?'HIT':w.done?'REJECTED':'TIMEOUT';}}
+      finally{traceEnd(trace,step,why+(w?' | Solicitud previa: '+(w.ms===null?'EN CURSO':traceSec(w.ms))+' | Edad: '+(w.done?traceSec(performance.now()-w.at):'EN CURSO'):''));}
+      console.info('ARMA_R120_PREFETCH_RESULT',JSON.stringify({idOT:id,result:why,ageMs:w&&w.done?traceMs(performance.now()-w.at):null,requestMs:w?w.ms:null}));
       if(n!==nav||token()!==t||!closeOpen())return;
       if(!cached)d=await (trace?traceCall(trace,'otTechnicalCloseGet',()=>apiSilent('otTechnicalCloseGet',{idOT:id})):apiSilent('otTechnicalCloseGet',{idOT:id}));
       if(n!==nav||token()!==t||!closeOpen())return;
