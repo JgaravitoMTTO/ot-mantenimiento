@@ -66,6 +66,7 @@
 
 
 
+
 <!-- ARMA-GOT-V0742-VISUAL-BEGIN -->
 <style id="arma-got-v0742-visual-safe">
 /* ==========================================================================
@@ -1017,6 +1018,10 @@ if(document.readyState!=='loading')armaV0739StyleHero();
 
 
 
+
+
+
+
 <!-- ARMA-GOT-R067-TRACE-BEGIN -->
 <script id="arma-ot-traza-r067">
 
@@ -1425,7 +1430,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 /* ARMA R120 - seleccion automatica del motor; UX simplificada; sin controles flotantes ni reenvio ambiguo. */
 (function(){
 'use strict';
-if(window.ARMA_GOT_R120)return;window.ARMA_GOT_R120=true;window.ARMA_GOT_R122='20261213';window.ARMA_GOT_R1222='20261213';
+if(window.ARMA_GOT_R120)return;window.ARMA_GOT_R120=true;window.ARMA_GOT_R122='20261213';window.ARMA_GOT_R1222='20261213';window.ARMA_GOT_R123='20261213';
 let busy=false,refreshing=false;
 const legacyProgram=saveProgram;
 const legacyMsg=msg;
@@ -1536,7 +1541,7 @@ async function refillCloseSnapshot(t,trace){
     if(technicalCloseQueue.length)await openOldestTechnicalClose();else{closeWork.textContent='SIN MAS OTD EN ESTA COLA. ACTUALICE PARA CONSULTAR NUEVOS REGISTROS.';if(trace){trace.expectNext=false;trace.nextResult='COLA AGOTADA';tracePaint(trace);traceLog(trace,'QUEUE_EMPTY');}}
   }catch(e){if(epoch===closeSnapshotEpoch&&token()===t&&closeOpen()){closeWork.textContent='NO FUE POSIBLE ACTUALIZAR LA COLA. USE ACTUALIZAR.';if(trace){trace.expectNext=false;trace.nextResult='COLA NO CONFIRMADA';tracePaint(trace);}}}finally{refreshing=false;}
 }
-function closeTiming(trace,r){if(!trace||!r)return;if(Number.isFinite(r.r120RouteMs))trace.steps.push({name:'BACKEND ruta completa',note:'servidor (incluido en llamada)',start:0,end:r.r120RouteMs});const keys=['authAndReadMs','tablesMs','preflightEndMs','finalAuthEndMs','dispatchMs','batchEndMs','receiptEndMs','legacyValidationMs','legacySchemaMs','legacyCloserMs','legacyLeaseMs','legacyRecheckMs','legacyLockWaitMs','legacyReadLockedMs','legacyFinalAuthMs','legacyWriteOTMs','legacyClosureRowMs','legacyHistoryMs','legacyFlushMs','legacyInvalidationMs','legacyLockHoldMs','legacyLeaseReleaseMs','legacyFastSyncMs','legacyPdfEnqueueMs','legacyRemainingMs','totalMs'];const m=r.r120Timing||{};for(const k of keys)if(Number.isFinite(m[k]))trace.steps.push({name:'BACKEND '+k,note:'hito servidor (no sumar)',start:0,end:m[k]});}
+function closeTiming(trace,r){if(!trace||!r)return;if(Number.isFinite(r.r120RouteMs))trace.steps.push({name:'BACKEND ruta completa',note:'servidor (incluido en llamada)',start:0,end:r.r120RouteMs});const keys=['authAndReadMs','tablesMs','durationEndMs','responsibleEndMs','availabilityEndMs','planEndMs','preflightEndMs','finalAuthEndMs','dispatchMs','batchEndMs','receiptEndMs','legacyValidationMs','legacySchemaMs','legacyCloserMs','legacyLeaseMs','legacyRecheckMs','legacyLockWaitMs','legacyReadLockedMs','legacyFinalAuthMs','legacyWriteOTMs','legacyClosureRowMs','legacyHistoryMs','legacyFlushMs','legacyInvalidationMs','legacyLockHoldMs','legacyLeaseReleaseMs','legacyFastSyncMs','legacyPdfEnqueueMs','legacyRemainingMs','totalMs'];const m=r.r120Timing||{};for(const k of keys)if(Number.isFinite(m[k]))trace.steps.push({name:'BACKEND '+k,note:'hito servidor (no sumar)',start:0,end:m[k]});}
 // R120.2 UX: diagnostics of planning/programming; observe real requests, do not change their behavior.
 let planSession='',planSerial=0,planRows=[],planAccepted=null,planLegacyId='';
 const planActionLabels={otPlanningStart:'Inicio de planeación',otPlanningQueue:'Cola de planeación',otAvailability:'Disponibilidad de personal',otWorkspace:'Consulta de workspace',r120OTPilotSnapshot:'Revisión de OT',r120OTPrepare:'Preparación de programación',r120OTProgramPrepare:'Admisión y preparación de programación',r120OTCommit:'Escritura atómica',r120OTReceipt:'Consulta de recibo',saveOTProgramacion:'Programación LEGACY',r122OTProgramStatus:'Conciliación de programación LEGACY',changeOTState:'Cambio de estado de planeación',otReleaseResource:'Liberación de recurso',otWaitResource:'Espera de recurso',getOT:'Verificación canónica'};
@@ -1551,7 +1556,9 @@ function planPaint(){
 function planAdd(t,label,id){planReset(t);const m={seq:++planSerial,label,id:idOK(id)?id:'',start:performance.now(),end:null,status:'EN CURSO',server:[]};planRows.push(m);if(planRows.length>12)planRows.shift();planPaint();return m;}
 function planFinish(t,m,r,status){
   if(token()!==t||planSession!==t)return;m.end=performance.now();m.status=status;
-  if(r){const d={steps:[]};closeTiming(d,r);m.server=d.steps.map(x=>x.name+' | '+traceSec(x.end-x.start)+' | '+x.note);if(r.performance&&r.performance.r122Stages)for(const k of ['turnosLookupMs','turnosAndScopeReadMs','personnelScopeMs','shiftCatalogMs','programDayMs','calculateMs'])if(Number.isFinite(r.performance.r122Stages[k]))m.server.push('BACKEND '+k+' | '+traceSec(r.performance.r122Stages[k])+' | incluido');if(!m.server.length&&r._perf&&Number.isFinite(r._perf.coreMs))m.server.push('BACKEND coreMs | '+traceSec(r._perf.coreMs)+' | incluido');if(r.performance&&r.performance.programSource){const source=String(r.performance.programSource);if(/^[A-Z0-9_]{1,80}$/.test(source))m.server.push('CARGA '+source+' | '+(r.performance.programCacheHit?'HIT':'MISS')+' | filas '+Number(r.performance.programRowsRead||0));}if(r.r1222ProgramPriority&&Number.isFinite(r.r1222ProgramPriority.waitMs))m.server.push('BACKEND prioridad PROGRAM | '+traceSec(r.r1222ProgramPriority.waitMs)+' | '+(r.r1222ProgramPriority.claimed?'ADMITIDA':'NO ADMITIDA')+' | incluido');for(const k of ['lockWaitMs','lockHoldMs','capacityMs'])if(r.r120Timing&&Number.isFinite(r.r120Timing[k]))m.server.push('BACKEND '+k+' | '+traceSec(r.r120Timing[k])+' | hito servidor (no sumar)');}
+  if(r){const d={steps:[]};closeTiming(d,r);m.server=d.steps.map(x=>x.name+' | '+traceSec(x.end-x.start)+' | '+x.note);if(r.performance&&r.performance.r122Stages)for(const k of ['turnosLookupMs','turnosAndScopeReadMs','personnelScopeMs','shiftCatalogMs','programDayMs','calculateMs'])if(Number.isFinite(r.performance.r122Stages[k]))m.server.push('BACKEND '+k+' | '+traceSec(r.performance.r122Stages[k])+' | incluido');if(!m.server.length&&r._perf&&Number.isFinite(r._perf.coreMs))m.server.push('BACKEND coreMs | '+traceSec(r._perf.coreMs)+' | incluido');if(r.performance&&r.performance.programSource){const source=String(r.performance.programSource);if(/^[A-Z0-9_]{1,80}$/.test(source))m.server.push('CARGA '+source+' | '+(r.performance.programCacheHit?'HIT':'MISS')+' | filas '+Number(r.performance.programRowsRead||0));}if(r.r1222ProgramPriority&&Number.isFinite(r.r1222ProgramPriority.waitMs))m.server.push('BACKEND prioridad PROGRAM | '+traceSec(r.r1222ProgramPriority.waitMs)+' | '+(r.r1222ProgramPriority.claimed?'ADMITIDA':'NO ADMITIDA')+' | incluido');for(const k of ['lockWaitMs','lockHoldMs','capacityMs'])if(r.r120Timing&&Number.isFinite(r.r120Timing[k]))m.server.push('BACKEND '+k+' | '+traceSec(r.r120Timing[k])+' | hito servidor (no sumar)');const stages=r.r120Timing&&r.r120Timing.r123AvailabilityStages;
+if(stages)for(const k of ['turnosLookupMs','turnosAndScopeReadMs','personnelScopeMs','shiftCatalogMs','programDayMs','calculateMs'])
+if(Number.isFinite(stages[k]))m.server.push('BACKEND capacidad '+k+' | '+traceSec(stages[k])+' | incluido en disponibilidad');}
   try{console.info('ARMA_R120_PLAN_TRACE',JSON.stringify({seq:m.seq,idOT:m.id,function:m.label,ms:traceMs(m.end-m.start),result:m.status,server:m.server}));}catch(_e){}
   planPaint();
 }
