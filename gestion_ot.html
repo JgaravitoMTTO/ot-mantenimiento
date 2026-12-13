@@ -65,6 +65,7 @@
 
 
 
+
 <!-- ARMA-GOT-V0742-VISUAL-BEGIN -->
 <style id="arma-got-v0742-visual-safe">
 /* ==========================================================================
@@ -1012,6 +1013,10 @@ if(document.readyState!=='loading')armaV0739StyleHero();
 
 
 
+
+
+
+
 <!-- ARMA-GOT-R067-TRACE-BEGIN -->
 <script id="arma-ot-traza-r067">
 
@@ -1420,7 +1425,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 /* ARMA R120 - seleccion automatica del motor; UX simplificada; sin controles flotantes ni reenvio ambiguo. */
 (function(){
 'use strict';
-if(window.ARMA_GOT_R120)return;window.ARMA_GOT_R120=true;window.ARMA_GOT_R122='20261213';
+if(window.ARMA_GOT_R120)return;window.ARMA_GOT_R120=true;window.ARMA_GOT_R122='20261213';window.ARMA_GOT_R1222='20261213';
 let busy=false,refreshing=false;
 const legacyProgram=saveProgram;
 const legacyMsg=msg;
@@ -1546,7 +1551,7 @@ function planPaint(){
 function planAdd(t,label,id){planReset(t);const m={seq:++planSerial,label,id:idOK(id)?id:'',start:performance.now(),end:null,status:'EN CURSO',server:[]};planRows.push(m);if(planRows.length>12)planRows.shift();planPaint();return m;}
 function planFinish(t,m,r,status){
   if(token()!==t||planSession!==t)return;m.end=performance.now();m.status=status;
-  if(r){const d={steps:[]};closeTiming(d,r);m.server=d.steps.map(x=>x.name+' | '+traceSec(x.end-x.start)+' | '+x.note);if(r.performance&&r.performance.r122Stages)for(const k of ['turnosLookupMs','turnosAndScopeReadMs','personnelScopeMs','shiftCatalogMs','programDayMs','calculateMs'])if(Number.isFinite(r.performance.r122Stages[k]))m.server.push('BACKEND '+k+' | '+traceSec(r.performance.r122Stages[k])+' | incluido');if(!m.server.length&&r._perf&&Number.isFinite(r._perf.coreMs))m.server.push('BACKEND coreMs | '+traceSec(r._perf.coreMs)+' | incluido');if(r.performance&&r.performance.programSource){const source=String(r.performance.programSource);if(/^[A-Z0-9_]{1,80}$/.test(source))m.server.push('CARGA '+source+' | '+(r.performance.programCacheHit?'HIT':'MISS')+' | filas '+Number(r.performance.programRowsRead||0));}for(const k of ['lockWaitMs','lockHoldMs','capacityMs'])if(r.r120Timing&&Number.isFinite(r.r120Timing[k]))m.server.push('BACKEND '+k+' | '+traceSec(r.r120Timing[k])+' | hito servidor (no sumar)');}
+  if(r){const d={steps:[]};closeTiming(d,r);m.server=d.steps.map(x=>x.name+' | '+traceSec(x.end-x.start)+' | '+x.note);if(r.performance&&r.performance.r122Stages)for(const k of ['turnosLookupMs','turnosAndScopeReadMs','personnelScopeMs','shiftCatalogMs','programDayMs','calculateMs'])if(Number.isFinite(r.performance.r122Stages[k]))m.server.push('BACKEND '+k+' | '+traceSec(r.performance.r122Stages[k])+' | incluido');if(!m.server.length&&r._perf&&Number.isFinite(r._perf.coreMs))m.server.push('BACKEND coreMs | '+traceSec(r._perf.coreMs)+' | incluido');if(r.performance&&r.performance.programSource){const source=String(r.performance.programSource);if(/^[A-Z0-9_]{1,80}$/.test(source))m.server.push('CARGA '+source+' | '+(r.performance.programCacheHit?'HIT':'MISS')+' | filas '+Number(r.performance.programRowsRead||0));}if(r.r1222ProgramPriority&&Number.isFinite(r.r1222ProgramPriority.waitMs))m.server.push('BACKEND prioridad PROGRAM | '+traceSec(r.r1222ProgramPriority.waitMs)+' | '+(r.r1222ProgramPriority.claimed?'ADMITIDA':'NO ADMITIDA')+' | incluido');for(const k of ['lockWaitMs','lockHoldMs','capacityMs'])if(r.r120Timing&&Number.isFinite(r.r120Timing[k]))m.server.push('BACKEND '+k+' | '+traceSec(r.r120Timing[k])+' | hito servidor (no sumar)');}
   try{console.info('ARMA_R120_PLAN_TRACE',JSON.stringify({seq:m.seq,idOT:m.id,function:m.label,ms:traceMs(m.end-m.start),result:m.status,server:m.server}));}catch(_e){}
   planPaint();
 }
@@ -1613,7 +1618,7 @@ function showReceipt(p,r,recovered){
     toast(committedText(p,x),'Operacion completada');
     return 'COMMITTED';
   }
-  if(r.receiptStatus==='REJECTED'){forget(p.idOT);msg(String((r.result||{}).error||'La solicitud fue rechazada.')+' Reconsulte la OT antes de intentar de nuevo.','OPERACION RECHAZADA');return 'REJECTED';}
+  if(r.receiptStatus==='REJECTED'){forget(p.idOT);const error=String((r.result||{}).error||'La solicitud fue rechazada.');if(p.kind==='PROGRAM'&&error==='R120_WORKER_ACTIVO')msg('Un proceso interno continúa activo. Esta solicitud fue rechazada antes de registrar la programación. Reconsulte la OT y su disponibilidad antes de intentar de nuevo.','PROGRAMACION NO REGISTRADA');else msg(error+' Reconsulte la OT antes de intentar de nuevo.','OPERACION RECHAZADA');return 'REJECTED';}
   unknown(p);
 }
 async function readReceipt(p,t,trace){
@@ -1646,11 +1651,10 @@ async function r122CheckLegacy(p,t){
     return msg(r&&r.evidenceStatus==='CANONICAL_UNCHANGED'?'La OT no muestra una nueva transición. Esto no descarta una escritura parcial o una ejecución todavía en curso. No se reenviará la programación. Vuelva a verificar con el mismo botón.':'No se pudo conciliar completamente la programación. No se reenviará. Verifique nuevamente o solicite conciliación técnica.','PROGRAMACION EN REVISION');
   }catch(_e){if(token()===t)msg('No se pudo consultar la evidencia. La referencia sigue conservada. El botón de programación verificará el resultado sin volver a escribir.','PROGRAMACION EN REVISION');}
 }
-async function r122LegacyProgram(p,prep,label,state,t){
+async function r122LegacyProgram(p,prep,state,t,confirmedMinutes){
   if(!/^[0-9a-f]{64}$/.test(String(prep.legacyRevision||''))||!Number.isFinite(prep.legacyObservedAt)||!(/^[0-9a-f]{64}$/.test(String(prep.legacyNoteHash||''))))return msg('Actualice el despliegue BACKEND R122 antes de programar. No se envió escritura.','VERSION NO COMPATIBLE');
-  if(!(await confirmArma(label,'A.R.M.A. | Confirmar programación')))return;
   if(!sameContext(p,t)||val('programDate')!==p.data.FECHA_PROGRAMADA)return msg('Cambió la OT, sesión o fecha. No se envió el guardado.','RECONSULTAR');
-  const expected={date:p.data.FECHA_PROGRAMADA,minutes:Number(armaR823OwnMinutes()),persons:p.data.personas.map(x=>x.ID_PERSONA),from:state,responsible:p.data.RESPONSABLE_TRANSICION_ID,complex:state==='OTER'||p.data.OVERRIDE_CAPACIDAD===true,revision:prep.legacyRevision,observedAt:prep.legacyObservedAt,noteHash:prep.legacyNoteHash};
+  const expected={date:p.data.FECHA_PROGRAMADA,minutes:confirmedMinutes,persons:p.data.personas.map(x=>x.ID_PERSONA),from:state,responsible:p.data.RESPONSABLE_TRANSICION_ID,complex:state==='OTER'||p.data.OVERRIDE_CAPACIDAD===true,revision:prep.legacyRevision,observedAt:prep.legacyObservedAt,noteHash:prep.legacyNoteHash};
   if(!(expected.minutes>0))return msg('Duración canónica no disponible. Consulte de nuevo.','RECONSULTAR');
   const pending={idOT:p.idOT,expected};try{const value=JSON.stringify(pending);sessionStorage.setItem(r122LegacyKey(p.idOT),value);if(sessionStorage.getItem(r122LegacyKey(p.idOT))!==value)throw Error('NO_STORE');r122PendingUI();}catch(_e){return msg('No se pudo conservar la referencia de seguridad. No se envió la programación.','OPERACION CANCELADA');}
   let confirmed=false;
@@ -1669,22 +1673,34 @@ async function r122LegacyProgram(p,prep,label,state,t){
   }
 }
 
-async function transact(p,label,observedState,legacy){
+async function transact(p,label,observedState,confirmedMinutes){
   const t=token();if(!t||!idOK(p.idOT))return;
   const pending=recall(p.idOT);if(pending){await readReceipt(pending,t);return;}
   if(!globalThis.crypto||typeof crypto.randomUUID!=='function')return msg('El navegador no dispone de un identificador seguro para registrar la operacion.','OPERACION NO ENVIADA');
-  p.operationId=crypto.randomUUID();let prep;
+  // Confirm the captured local proposal immediately. No server call before acceptance.
+  const observedTransition=String(selectedOT.FECHA_ULTIMA_TRANSICION||'');
+  const validContext=()=>sameContext(p,t)&&selectedOT&&String(selectedOT.ESTADO_OT||'')===observedState&&String(selectedOT.FECHA_ULTIMA_TRANSICION||'')===observedTransition&&val('programDate')===p.data.FECHA_PROGRAMADA&&Number(armaR823OwnMinutes())===confirmedMinutes;
+  if(!(confirmedMinutes>0))return msg('Duración canónica no disponible. Consulte de nuevo.','RECONSULTAR');
+  if(!(await confirmArma(label,'A.R.M.A. | Confirmar programación')))return;
+  if(!validContext())return msg('Cambió la OT, sesión, fecha o duración. No se envió la programación.','RECONSULTAR');
+  p.operationId=crypto.randomUUID();let prep,prepError=null;
+  let accepted=null;try{accepted=planAdd(t,'Preparación desde aceptar',p.idOT);}catch(_e){}
+  showLoad('Validando programación y disponibilidad del motor');
   try{prep=await apiSilent('r120OTProgramPrepare',{idOT:p.idOT,kind:p.kind,operationId:p.operationId,data:p.data});}
-  catch(e){return msg(apiErrorText(e),'PREPARACION NO DISPONIBLE');}
+  catch(e){prepError=e;}
+  finally{hideLoad();}
+  // This trace measures preparation after acceptance; existing write trace remains separate.
+  planAcceptedEnd(t,accepted,prepError?'PREPARACIÓN NO CONFIRMADA':'PREPARACIÓN RECIBIDA');
+  if(prepError)return msg(apiErrorText(prepError),'PREPARACION NO DISPONIBLE');
+  if(!validContext())return msg('Cambió la OT, sesión, fecha o duración. No se envió el guardado.','RECONSULTAR');
   if(!sameContext(p,t)||!prep||prep.idOT!==p.idOT||prep.kind!==p.kind||String(prep.estado)!==String(observedState))return msg('La OT o la sesion cambio. Reconsulte antes de continuar.','RECONSULTAR');
   const shown=selectedOT;const a=Date.parse(shown.FECHA_ULTIMA_TRANSICION||''),b=Date.parse((prep.ot||{}).transicion||'');if(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)>1000)return msg('La revision visible cambio. Reconsulte antes de continuar.','RECONSULTAR');
   if(val('programDate')!==p.data.FECHA_PROGRAMADA)return msg('La fecha cambió. Consulte disponibilidad de nuevo.','RECONSULTAR');
-  if(prep.legacy===true){planLegacyId=p.idOT;try{return await r122LegacyProgram(p,prep,label,observedState,t);}finally{if(planLegacyId===p.idOT)planLegacyId='';}}
+  if(prep.legacy===true){planLegacyId=p.idOT;try{return await r122LegacyProgram(p,prep,observedState,t,confirmedMinutes);}finally{if(planLegacyId===p.idOT)planLegacyId='';}}
   if(prep.legacy!==false)return msg('Ruta no confirmada. No se envio la operacion.','RECONSULTAR');
   if(!sameContext(p,t)||prep.idOT!==p.idOT||prep.kind!==p.kind||prep.operationId!==p.operationId||!(/^[0-9a-f]{64}$/.test(String(prep.hash||'')))||!(/^[0-9a-f]{64}$/.test(String(prep.revision||'')))||String(prep.estado)!==String(observedState))return msg('La OT o la sesion cambio. Reconsulte antes de guardar.','RECONSULTAR');
-  if(!(await confirmArma(label,'A.R.M.A. | Confirmar operacion')))return;
   if(val('programDate')!==p.data.FECHA_PROGRAMADA)return msg('La fecha cambió. No se envio el guardado.','RECONSULTAR');
-  if(!sameContext(p,t))return msg('La OT o la sesion cambio. No se envio la solicitud.','OPERACION CANCELADA');
+  if(!validContext())return msg('Cambió la OT, sesión, fecha o duración. No se envió la solicitud.','OPERACION CANCELADA');
   p.revision=prep.revision;p.hash=prep.hash;if(!remember(p))return msg('No se pudo conservar la referencia local de la operacion. No se envio el guardado.','OPERACION CANCELADA');r122PendingUI();
   const start=performance.now(),plan=planAcceptedStart(p,t);let outcome='REVIEW';
   showLoad(progressLabel(p.kind));
@@ -1696,7 +1712,6 @@ saveProgram=async function(){
   if(busy||refreshing)return;
   const pending=recall(String(selectedId||''));if(pending){busy=true;try{return await readReceipt(pending,token());}finally{busy=false;}}
   const legacyPending=r122LegacyRead(String(selectedId||''));if(legacyPending){busy=true;try{return await r122CheckLegacy(legacyPending,token());}finally{busy=false;}}
-  const original=()=>legacyProgram.apply(this,arguments);
   if(busy||refreshing)return;if(!selectedId||!selectedOT)return msg('Seleccione una OT.','PROGRAMACION');
   busy=true;
   try{
@@ -1709,7 +1724,7 @@ saveProgram=async function(){
     const date=val('programDate'),obs=val('programObs'),mins=armaR823OwnMinutes();
     if(!date)return msg('La fecha programada es obligatoria.','PROGRAMACION');
     const p={idOT:id,kind:'PROGRAM',data:{FECHA_PROGRAMADA:date,OBSERVACION:obs,RECURSO_DISPONIBLE:state==='OTER',RESPONSABLE_TRANSICION_ID:String(responsible),personas:persons,OVERRIDE_CAPACIDAD:wants,JUSTIFICACION_OVERRIDE:why}};
-    await transact(p,'\u00bfConfirma la programacion de '+id+' para el '+formatDate(date)+' con '+persons.length+' tecnico(s) y '+mins+' minutos por persona?',state,original);
+    await transact(p,'\u00bfConfirma la programacion de '+id+' para el '+formatDate(date)+' con '+persons.length+' tecnico(s) y '+mins+' minutos por persona?',state,Number(mins));
   }finally{busy=false;}
 };
 // R120.2 UX: editable decision templates, no default approval and no additional API call.
