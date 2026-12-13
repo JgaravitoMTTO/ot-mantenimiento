@@ -67,6 +67,7 @@
 
 
 
+
 <!-- ARMA-GOT-V0742-VISUAL-BEGIN -->
 <style id="arma-got-v0742-visual-safe">
 /* ==========================================================================
@@ -1022,6 +1023,10 @@ if(document.readyState!=='loading')armaV0739StyleHero();
 
 
 
+
+
+
+
 <!-- ARMA-GOT-R067-TRACE-BEGIN -->
 <script id="arma-ot-traza-r067">
 
@@ -1430,7 +1435,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 /* ARMA R120 - seleccion automatica del motor; UX simplificada; sin controles flotantes ni reenvio ambiguo. */
 (function(){
 'use strict';
-if(window.ARMA_GOT_R120)return;window.ARMA_GOT_R120=true;window.ARMA_GOT_R122='20261213';window.ARMA_GOT_R1222='20261213';window.ARMA_GOT_R123='20261213';
+if(window.ARMA_GOT_R120)return;window.ARMA_GOT_R120=true;window.ARMA_GOT_R122='20261213';window.ARMA_GOT_R1222='20261213';window.ARMA_GOT_R123='20261213';window.ARMA_GOT_R1231='20261213';
 let busy=false,refreshing=false;
 const legacyProgram=saveProgram;
 const legacyMsg=msg;
@@ -1876,12 +1881,32 @@ function r121Layout(){
     const css=document.createElement('style');css.id='arma-r121-layout-css';css.textContent=`
       .hero .arma-r121-ref{display:flex!important;gap:7px;margin-top:8px;justify-content:flex-start;flex-wrap:wrap}
       .hero .arma-r121-ref span{background:#ffffff24!important;color:white!important;border:1px solid #ffffff55!important;padding:5px 9px!important;border-radius:18px;font-size:11px!important}
-      .arma-r121-manual{min-width:110px;max-width:300px;color:#09365d;border-radius:12px;background:#f4f8fb;align-self:center;padding:8px 10px;font:700 11px Segoe UI,Arial,sans-serif}
-      .arma-r121-manual summary{cursor:pointer;white-space:normal;padding:7px 2px}
-      .arma-r121-manual .manual-tools{display:block!important;background:none!important;border:0!important;box-shadow:none!important;margin:0!important;padding:4px!important}
+      /* R123.1: four homologated cards; no changes to original controls or handlers. */
+      .hero .hero-actions.arma-r1231-actions{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;flex:1 1 760px!important;width:min(100%,1050px)!important;max-width:1050px!important;min-width:0!important;gap:10px!important;align-items:start!important;justify-content:stretch!important}
+      .hero .arma-r1231-actions>#btnPlanner,.hero .arma-r1231-actions>#btnTechnicalClose,.hero .arma-r1231-actions>a.home,.hero .arma-r1231-actions>.arma-r121-manual>summary{box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:none!important;height:76px!important;min-height:76px!important;max-height:76px!important;padding:12px!important;gap:10px!important;border:1px solid #d3e2ef!important;border-radius:16px!important;background:linear-gradient(145deg,#fff,#f3f8ff)!important;color:#073b70!important;box-shadow:0 8px 18px rgba(0,42,90,.12)!important;align-items:center!important;justify-content:flex-start!important;text-align:left!important;white-space:normal!important;text-decoration:none!important;transition:transform .15s ease,box-shadow .15s ease!important}
+      .hero .arma-r1231-actions>#btnPlanner{order:1!important}
+      .hero .arma-r1231-actions>#btnTechnicalClose{order:2!important}
+      .hero .arma-r1231-actions>.arma-r121-manual{order:3!important;position:relative;width:100%;min-width:0;max-width:none;align-self:start;padding:0;background:none;border:0;color:#09365d;font:700 11px Segoe UI,Arial,sans-serif}
+      .hero .arma-r1231-actions>a.home{order:4!important;font:800 13.5px/1.25 Segoe UI,Arial,sans-serif!important;letter-spacing:.15px!important}
+      .hero .arma-r1231-actions>a.home::before,.hero .arma-r1231-actions>a.home::after{content:none!important;display:none!important}
+      .hero .arma-r1231-actions>a.home img,.hero .arma-r1231-actions>#btnPlanner::before,.hero .arma-r1231-actions>#btnTechnicalClose::before,.hero .arma-r1231-actions>.arma-r121-manual>summary::before{box-sizing:border-box!important;width:44px!important;height:44px!important;flex:0 0 44px!important;border:0!important;border-radius:12px!important;background-color:#e9f3ff!important;box-shadow:inset 0 0 0 1px #d5e6f7!important}
+      .hero .arma-r1231-actions>a.home img{padding:7px!important;object-fit:contain!important}
+      .hero .arma-r1231-actions>.arma-r121-manual>summary{display:flex!important;list-style:none;cursor:pointer;font:800 13.5px/1.25 Segoe UI,Arial,sans-serif!important;letter-spacing:.15px!important;text-transform:uppercase}
+      .hero .arma-r1231-actions>.arma-r121-manual>summary::-webkit-details-marker{display:none}
+      .hero .arma-r1231-actions>.arma-r121-manual>summary::marker{content:''}
+      .hero .arma-r1231-actions>.arma-r121-manual>summary::before{content:'';display:block;background-position:center;background-repeat:no-repeat;background-size:29px 29px;background-image:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%2307599F%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%202h2l.6%202.4%201.7.7%202.1-1.3%202.8%202.8-1.3%202.1.7%201.7L23%2011v2l-2.4.6-.7%201.7%201.3%202.1-2.8%202.8-2.1-1.3-1.7.7L14%2022h-4l-.6-2.4-1.7-.7-2.1%201.3-2.8-2.8%201.3-2.1-.7-1.7L1%2013v-2l2.4-.6.7-1.7-1.3-2.1%202.8-2.8%202.1%201.3%201.7-.7L10%202z%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%223.3%22%20stroke%3D%22%23168E62%22%2F%3E%3C%2Fsvg%3E')}
+      .hero .arma-r1231-actions>.arma-r121-manual[open]>summary{border-color:#79b4df!important;box-shadow:0 0 0 2px #b8d9f3!important}
+      .hero .arma-r1231-actions>.arma-r121-manual>summary:hover,.hero .arma-r1231-actions>a.home:hover{transform:translateY(-2px)!important;box-shadow:0 12px 26px rgba(0,42,90,.2)!important}
+      .hero .arma-r1231-actions>.arma-r121-manual>summary:focus-visible,.hero .arma-r1231-actions>a.home:focus-visible{outline:3px solid #31a1e0!important;outline-offset:3px!important}
+      .hero .arma-r1231-actions>.arma-r121-manual>.manual-tools{position:absolute!important;right:0;top:calc(100% + 8px);z-index:35;width:min(310px,calc(100vw - 52px));box-sizing:border-box;background:#fff!important;border:1px solid #cbdbea!important;box-shadow:0 12px 26px rgba(0,43,102,.18)!important;margin:0!important;padding:10px!important;border-radius:12px!important}
+      .hero .arma-r1231-actions>.arma-r121-manual[open]>.manual-tools{display:block!important}
+      .hero .arma-r1231-actions>.arma-r121-manual:not([open])>.manual-tools{display:none!important}
       .arma-r121-manual .manual-title{display:none!important}
       .arma-r121-manual .manual-actions{display:grid!important;gap:5px!important;justify-items:stretch!important}
       .arma-r121-manual .manual-btn{white-space:normal;min-height:30px;max-width:100%}
+      @media(max-width:1000px){.hero .hero-actions.arma-r1231-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important;width:100%!important;flex:1 1 100%!important}.hero .arma-r1231-actions>.arma-r121-manual>.manual-tools{left:0;right:auto}}
+      @media(max-width:540px){.hero .hero-actions.arma-r1231-actions{grid-template-columns:1fr!important}.hero .arma-r1231-actions>.arma-r121-manual>.manual-tools{width:100%}}
+      @media(prefers-reduced-motion:reduce){.hero .arma-r1231-actions>*,.hero .arma-r1231-actions summary{transition:none!important;transform:none!important}}
       #plannerRun:not(.hidden) .planner-float-body{display:grid!important;grid-template-columns:minmax(210px,2fr) minmax(160px,1fr) minmax(190px,auto);grid-template-areas:'current count actions' 'current bar actions';gap:6px 14px!important;align-items:center!important;padding:10px 12px!important}
       #plannerRun .planner-current{grid-area:current;margin:0!important;min-width:0;overflow-wrap:anywhere;padding:8px 11px!important}
       #plannerRun .planner-progress{grid-area:bar;margin:0!important;min-width:0;width:100%!important}
@@ -1898,7 +1923,7 @@ function r121Layout(){
       @media(max-width:520px){#plannerRun:not(.hidden) .planner-float-body{grid-template-columns:1fr;grid-template-areas:'current' 'count' 'bar' 'actions'}.arma-r121-days button{font-size:9px}}
     `;document.head.appendChild(css);
     if(ref){ref.classList.add('arma-r121-ref');head.parentNode.appendChild(ref);}
-    const details=document.createElement('details');details.className='arma-r121-manual';const summary=document.createElement('summary');summary.textContent='Controles manuales';details.appendChild(summary);details.appendChild(manual);actions.insertBefore(details,actions.querySelector('a.home')||null);
+    const details=document.createElement('details');details.className='arma-r121-manual';const summary=document.createElement('summary');summary.textContent='Controles manuales';summary.title='Controles manuales';details.appendChild(summary);details.appendChild(manual);actions.insertBefore(details,actions.querySelector('a.home')||null);actions.classList.add('arma-r1231-actions');
   }catch(e){console.warn('R121_LAYOUT',String(e.message||e));}
 }
 function r121ISO(d){return d.toISOString().slice(0,10);}
