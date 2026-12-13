@@ -60,6 +60,7 @@
 
 
 
+
 <!-- ARMA-GOT-V0742-VISUAL-BEGIN -->
 <style id="arma-got-v0742-visual-safe">
 /* ==========================================================================
@@ -987,6 +988,10 @@ if(document.readyState!=='loading')armaV0739StyleHero();
 
 
 
+
+
+
+
 <!-- ARMA-GOT-R067-TRACE-BEGIN -->
 <script id="arma-ot-traza-r067">
 
@@ -1441,7 +1446,7 @@ function progressLabel(kind){
 }
 
 // R120 TRACE: passive client timing; no new request, write, permission or retry.
-let closeTrace=null,traceTimer=null,traceSerial=0;
+let closeTrace=null,traceTimer=null,traceSerial=0,closeListDirtyToken='',closedSnapshotIds=new Set(),closeSnapshotToken='',closeSnapshotEpoch=0;
 const traceMs=n=>Math.max(0,Math.round(n));
 const traceSec=n=>Number.isFinite(n)?(n/1000).toFixed(2)+' s':'-';
 function traceNode(id,host,before){
@@ -1485,12 +1490,28 @@ function traceLog(m,event){try{console.info('ARMA_R120_CLOSE_TRACE',JSON.stringi
 function traceFinish(m,metrics){if(!m)return;m.route=metrics.route;m.result=metrics.result;m.closeMs=Number.isFinite(metrics.acceptToEndMs)?metrics.acceptToEndMs:traceMs(performance.now()-m.start);tracePaint(m);traceLog(m,'CLOSE_END');}
 function traceNextCandidate(id,t){const m=closeTrace;return m&&m.expectNext&&m.sessionKey===t&&id!==m.id&&m.closeMs!==null&&performance.now()-m.start<=m.closeMs+120000?m:null;}
 
+function advanceConfirmedClose(p,t,state,trace){
+  if(!sameContext(p,t))return;
+  const step=traceBegin(trace,'colaLocal','Retirar OT confirmada y continuar');
+  try{closeListDirtyToken=t;if(closeSnapshotToken!==t){closedSnapshotIds.clear();closeSnapshotToken=t;}closedSnapshotIds.add(p.idOT);armaApplyCommittedState(p.idOT,state);technicalCloseCurrent=null;technicalCloseQueue=technicalCloseQueue.filter(z=>String(z.ID_OT||z.idOT||'')!==p.idOT);paintTechnicalCloseQueue();
+    if(trace)trace.expectNext=true;
+    setTimeout(()=>{if(token()!==t||!closeOpen()||technicalCloseCurrent)return;if(technicalCloseQueue.length)openOldestTechnicalClose();else if(typeof refreshTechnicalCloseQueue==='function')refillCloseSnapshot(t,trace);else closeWork.textContent='NO HAY OTD PENDIENTES DE CIERRE.';},180);
+  }finally{traceEnd(trace,step);}
+}
+async function refillCloseSnapshot(t,trace){
+  if(refreshing||token()!==t||!closeOpen()||technicalCloseCurrent||technicalCloseQueue.length)return;
+  const epoch=closeSnapshotEpoch;refreshing=true;try{const r=await traceCall(trace,'otTechnicalCloseQueue (cola agotada)',()=>apiSilent('otTechnicalCloseQueue',{}));if(epoch!==closeSnapshotEpoch||token()!==t||!closeOpen()||technicalCloseCurrent||technicalCloseQueue.length)return;
+    if(!r||r.ok!==true||!Array.isArray(r.rows))throw Error('COLA NO CONFIRMADA');technicalCloseQueue=r.rows.filter(z=>idOK(String(z.ID_OT||''))&&!closedSnapshotIds.has(String(z.ID_OT)));paintTechnicalCloseQueue();
+    if(technicalCloseQueue.length)await openOldestTechnicalClose();else{closeWork.textContent='SIN MAS OTD EN ESTA COLA. ACTUALICE PARA CONSULTAR NUEVOS REGISTROS.';if(trace){trace.expectNext=false;trace.nextResult='COLA AGOTADA';tracePaint(trace);traceLog(trace,'QUEUE_EMPTY');}}
+  }catch(e){if(epoch===closeSnapshotEpoch&&token()===t&&closeOpen()){closeWork.textContent='NO FUE POSIBLE ACTUALIZAR LA COLA. USE ACTUALIZAR.';if(trace){trace.expectNext=false;trace.nextResult='COLA NO CONFIRMADA';tracePaint(trace);}}}finally{refreshing=false;}
+}
+function closeTiming(trace,r){if(!trace||!r)return;if(Number.isFinite(r.r120RouteMs))trace.steps.push({name:'BACKEND ruta completa',note:'servidor (incluido en llamada)',start:0,end:r.r120RouteMs});const keys=['authAndReadMs','tablesMs','preflightEndMs','finalAuthEndMs','dispatchMs','batchEndMs','receiptEndMs','legacyValidationMs','legacyRemainingMs','totalMs'];const m=r.r120Timing||{};for(const k of keys)if(Number.isFinite(m[k]))trace.steps.push({name:'BACKEND '+k,note:'hito servidor (no sumar)',start:0,end:m[k]});}
 function showReceipt(p,r,recovered){
   if(!r||r.operationId!==p.operationId||r.idOT!==p.idOT||r.kind!==p.kind||!p.hash||r.hash!==p.hash){unknown(p);return;}
   if(r.receiptStatus==='COMMITTED'){
     forget(p.idOT);const x=r.result||{};
     try{armaOTWorkspaceDrop(p.idOT);}catch(_e){}
-    if(sameContext(p,token())){try{armaApplyCommittedState(p.idOT,x.estado);if(p.kind!=='PROGRAM'){technicalCloseCurrent=null;technicalCloseQueue=technicalCloseQueue.filter(z=>String(z.ID_OT||z.idOT||'')!==p.idOT);paintTechnicalCloseQueue();if(technicalCloseQueue.length)setTimeout(()=>{if(closeOpen()&&!technicalCloseCurrent)openOldestTechnicalClose();},180);else closeWork.textContent='NO HAY OTD PENDIENTES DE CIERRE.';}else if(typeof plannerActive!=='undefined'&&plannerActive)setTimeout(()=>plannerNext(),180);}catch(_e){}}
+    if(sameContext(p,token())){try{if(p.kind!=='PROGRAM')advanceConfirmedClose(p,token(),x.estado,closeTrace);else{armaApplyCommittedState(p.idOT,x.estado);if(typeof plannerActive!=='undefined'&&plannerActive)setTimeout(()=>plannerNext(),180);}}catch(_e){}}
     toast(committedText(p,x),'Operacion completada');
     return 'COMMITTED';
   }
@@ -1551,7 +1572,7 @@ if(typeof renderTechnicalClose==='function'&&typeof openTechnicalCloseOT==='func
     const id=currentClose(),t=token();if(!closeOpen()||!idOK(id)||!t)return;
     const next=(technicalCloseQueue||[]).find(z=>idOK(String(z.ID_OT||''))&&String(z.ID_OT)!==id);
     if(!next)return;const target=String(next.ID_OT);
-    if(warm&&warm.id===target&&warm.token===t&&(!warm.done||performance.now()-warm.at<=45000))return;
+    if(warm&&warm.id===target&&warm.token===t&&(!warm.done||(warm.detail&&performance.now()-warm.at<=45000)))return;
     const w={id:target,token:t,done:false,at:0,detail:null,started:performance.now(),ms:null};warm=w;
     w.promise=Promise.resolve().then(()=>apiSilent('r120OTClosePrefetch',{idOT:target})).then(d=>{w.detail=valid(d,target)&&/^[0-9a-f]{64}$/.test(String(d.r120PrefetchRevision||''))?d:null;return w.detail;},()=>null).finally(()=>{w.done=true;w.at=performance.now();w.ms=traceMs(w.at-w.started);});
   }
@@ -1562,7 +1583,7 @@ if(typeof renderTechnicalClose==='function'&&typeof openTechnicalCloseOT==='func
     technicalCloseCurrent=null;closeWork.textContent='Cargando '+id+'...';
     let cached=false,renderStep=null;
     try{
-      let d=null;if(!forceFresh&&warm&&warm.id===id&&warm.token===t&&(!warm.done||performance.now()-warm.at<=45000)){const w=warm;warm=null;const step=traceBegin(trace,'r120OTClosePrefetch',w.done?'Precarga disponible':'Esperando precarga iniciada');try{d=await w.promise;cached=valid(d,id);}finally{traceEnd(trace,step,(cached?'HIT':'MISS')+' | Solicitud previa: '+traceSec(w.ms));}}
+      let d=null;if(!forceFresh&&warm&&warm.id===id&&warm.token===t&&(!warm.done||performance.now()-warm.at<=45000)){const w=warm;warm=null;const step=traceBegin(trace,'r120OTClosePrefetch',w.done?'Precarga disponible':'Esperando precarga iniciada');try{d=w.done?w.detail:await Promise.race([w.promise,new Promise(resolve=>setTimeout(()=>resolve(null),750))]);cached=valid(d,id);}finally{traceEnd(trace,step,(cached?'HIT':'MISS')+' | Solicitud previa: '+traceSec(w.ms));}}
       if(n!==nav||token()!==t||!closeOpen())return;
       if(!cached)d=await (trace?traceCall(trace,'otTechnicalCloseGet',()=>apiSilent('otTechnicalCloseGet',{idOT:id})):apiSilent('otTechnicalCloseGet',{idOT:id}));
       if(n!==nav||token()!==t||!closeOpen())return;
@@ -1572,26 +1593,26 @@ if(typeof renderTechnicalClose==='function'&&typeof openTechnicalCloseOT==='func
       console.info('ARMA_R120_CLOSE_NEXT',JSON.stringify({idOT:id,prefetched:cached,ms:Math.round(performance.now()-started)}));
     }catch(e){if(trace){trace.nextResult='NO DISPONIBLE';tracePaint(trace);traceLog(trace,'NEXT_ERROR');}if(n===nav&&token()===t&&closeOpen()){closeWork.textContent='No fue posible cargar '+id+'.';msg(apiErrorText(e),'CIERRE TECNICO');}}finally{if(trace&&!trace.nextResult){trace.nextResult='NAVEGACION CANCELADA';tracePaint(trace);traceLog(trace,'NEXT_CANCEL');}}
   };
-  if(typeof closeTechnicalClosureAssistant==='function'){const oldClose=closeTechnicalClosureAssistant;closeTechnicalClosureAssistant=function(){nav++;warm=null;traceClear();return oldClose.apply(this,arguments);};}
-  if(typeof refreshTechnicalCloseQueue==='function'){const oldRefresh=refreshTechnicalCloseQueue;refreshTechnicalCloseQueue=function(){nav++;warm=null;const m=closeTrace;if(arguments[0]===true&&m&&traceActive(m)&&m.expectNext){const self=this,args=arguments;return traceCall(m,'refreshTechnicalCloseQueue (incluye apertura)',()=>oldRefresh.apply(self,args)).finally(()=>{if(m.expectNext){m.expectNext=false;m.nextResult='SIN SIGUIENTE OT OBSERVADA';tracePaint(m);}traceLog(m,'QUEUE_END');});}return oldRefresh.apply(this,arguments);};}
+  if(typeof closeTechnicalClosureAssistant==='function'){const oldClose=closeTechnicalClosureAssistant;closeTechnicalClosureAssistant=function(){const t=token(),dirty=closeListDirtyToken===t;closeListDirtyToken='';closedSnapshotIds.clear();closeSnapshotToken='';closeSnapshotEpoch++;nav++;warm=null;traceClear();const r=oldClose.apply(this,arguments);if(dirty&&typeof armaRefreshListSilent==='function')setTimeout(()=>{if(token()===t&&!closeOpen())armaRefreshListSilent();},250);return r;};}
+  if(typeof refreshTechnicalCloseQueue==='function'){const oldRefresh=refreshTechnicalCloseQueue;refreshTechnicalCloseQueue=function(){nav++;warm=null;closeSnapshotEpoch++;closedSnapshotIds.clear();closeSnapshotToken=token();const m=closeTrace;if(arguments[0]===true&&m&&traceActive(m)&&m.expectNext){const self=this,args=arguments;return traceCall(m,'refreshTechnicalCloseQueue (incluye apertura)',()=>oldRefresh.apply(self,args)).finally(()=>{if(m.expectNext){m.expectNext=false;m.nextResult='SIN SIGUIENTE OT OBSERVADA';tracePaint(m);}traceLog(m,'QUEUE_END');});}return oldRefresh.apply(this,arguments);};}
 }
 // Confirmacion inmediata y una sola decision; el servidor conserva la validacion.
 async function closeLegacyConfirmed(p,t,metrics,trace){
   if(!sameContext(p,t))return msg('La OT o la sesion cambio. Reconsulte.','OPERACION CANCELADA');
   metrics.route='LEGACY';trace.route='LEGACY';const started=performance.now();
   try{
-    const r=await traceCall(trace,'otTechnicalCloseAction',()=>apiSilent('otTechnicalCloseAction',{idOT:p.idOT,closeAction:p.kind,data:p.data}));
+    const r=await traceCall(trace,'otTechnicalCloseAction',()=>apiSilent('otTechnicalCloseAction',{idOT:p.idOT,closeAction:p.kind,data:Object.assign({},p.data,p.observedRevision?{r120ObservedRevision:p.observedRevision}:{})}));
     metrics.commitMs=Math.round(performance.now()-started);
     if(token()!==t)return;
     if(!r||r.ok!==true)throw Error('RESPUESTA NO CONFIRMADA');
     const expected={CLOSE:'OTCT',REDOCUMENT:'OTE',REPROGRAM:'OTRPR'}[p.kind];
-    if((r.to||r.estado)&&String(r.to||r.estado)!==expected)throw Error('ESTADO DE RESPUESTA INESPERADO');
+    if(String(r.idOT||'')!==p.idOT||String(r.to||r.estado||'')!==expected)throw Error('ESTADO O IDENTIDAD DE RESPUESTA INESPERADO');closeTiming(trace,r);
     const x=Object.assign({},r,{estado:expected,pdfPending:!!(r.pdf&&r.pdf.queued)});
-    if(x.pdfPending)apiSilent('pdfProcessQueued',{docType:'OT',docId:p.idOT}).catch(()=>{});
+    // PDF already queued by backend; existing worker processes it. No extra competing request.
     try{armaOTWorkspaceDrop(p.idOT);}catch(_e){}
     let warning=[];if(p.data.createOT&&!r.otCreated)warning.push('OT derivada');if(p.data.createSR&&!r.srCreated)warning.push('SR derivada');if(p.data.createAction&&(!r.actionCreated||r.actionError))warning.push('accion derivada');
     metrics.result=warning.length?'REVIEW_DERIVADOS':'CONFIRMED_LEGACY';
-    if(sameContext(p,t)){trace.expectNext=true;technicalCloseCurrent=null;const step=traceBegin(trace,'armaPostCommit','Actualizacion local; cola programada');try{armaPostCommit(p.idOT,expected,{advancePlanner:false,closeQueue:true});}finally{traceEnd(trace,step);}}
+    if(sameContext(p,t)){advanceConfirmedClose(p,t,expected,trace);}
     if(warning.length)msg(committedText(p,x)+' Pendiente de verificar: '+warning.join(', ')+'. No repita el cierre.','CIERRE REGISTRADO / REVISION');
     else toast(committedText(p,x),'Operacion completada');
   }catch(e){metrics.commitMs=Math.round(performance.now()-started);metrics.result='REVIEW_LEGACY';if(token()===t)msg(apiErrorText(e)+' Verifique la OT y sus derivados antes de repetir.','CIERRE NO CONFIRMADO');}
@@ -1602,18 +1623,18 @@ async function closeConfirmed(p,state,t,metrics,trace){
   if((p.data.createOT||p.data.createSR||p.data.createAction)&&!technicalCloseCurrent.r120PrefetchRevision)return closeLegacyConfirmed(p,t,metrics,trace);
   if(!globalThis.crypto||typeof crypto.randomUUID!=='function')return msg('No hay identificador seguro. No se envio la operacion.','OPERACION NO ENVIADA');
   p.operationId=crypto.randomUUID();let started=performance.now(),prep;
-  try{prep=await traceCall(trace,'r120OTClosePrepare',()=>apiSilent('r120OTClosePrepare',{idOT:p.idOT,kind:p.kind,operationId:p.operationId,data:p.data,...(technicalCloseCurrent.r120PrefetchRevision?{prefetchRevision:technicalCloseCurrent.r120PrefetchRevision}:{})}));}catch(e){return msg(apiErrorText(e),'NO FUE POSIBLE PREPARAR');}
-  metrics.prepareCombinedMs=Math.round(performance.now()-started);
+  try{prep=await traceCall(trace,'r120OTClosePrepare',()=>apiSilent('r120OTClosePrepare',{idOT:p.idOT,kind:p.kind,operationId:p.operationId,data:p.data,foreground:true,...(technicalCloseCurrent.r120PrefetchRevision?{prefetchRevision:technicalCloseCurrent.r120PrefetchRevision}:{})}));}catch(e){return msg(apiErrorText(e),'NO FUE POSIBLE PREPARAR');}
+  metrics.prepareCombinedMs=Math.round(performance.now()-started);closeTiming(trace,prep);
   if(!sameContext(p,t)||!prep||prep.idOT!==p.idOT||prep.kind!==p.kind||prep.estado!==state)return msg('La OT o la sesion cambio. Reconsulte.','RECONSULTAR');
   const a=Date.parse(technicalCloseCurrent.ot.FECHA_ULTIMA_TRANSICION||''),b=Date.parse((prep.ot||{}).transicion||'');
   if(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)>1000)return msg('La revision visible cambio. Reconsulte antes de continuar.','RECONSULTAR');
-  if(prep.legacy===true){metrics.admissionReason=String(prep.reason||'');trace.admissionReason=/^[A-Z0-9_]{1,80}$/.test(metrics.admissionReason)?metrics.admissionReason:'NO_CLASIFICADA';return closeLegacyConfirmed(p,t,metrics,trace);}
+  if(prep.legacy===true){metrics.admissionReason=String(prep.reason||'');trace.admissionReason=/^[A-Z0-9_]{1,80}$/.test(metrics.admissionReason)?metrics.admissionReason:'NO_CLASIFICADA';const blockers=Array.isArray(prep.workerBlockers)?prep.workerBlockers.filter(x=>/^[A-Z0-9_]{1,40}$/.test(x)):[];if(blockers.length)trace.admissionReason+=' / '+blockers.join(',');if(/^[0-9a-f]{64}$/.test(String(prep.revision||'')))p.observedRevision=prep.revision;return closeLegacyConfirmed(p,t,metrics,trace);}
   metrics.route='ATOMIC';trace.route='ATOMIC';
   if(p.data.createOT||p.data.createSR||p.data.createAction)return msg('Ruta de derivados no confirmada. No se envio el guardado.','RECONSULTAR');
   if(prep.legacy!==false||prep.operationId!==p.operationId||!(/^[0-9a-f]{64}$/.test(String(prep.hash||'')))||!(/^[0-9a-f]{64}$/.test(String(prep.revision||''))))return msg('La preparacion no fue confirmada. No se envio el guardado.','RECONSULTAR');
   p.revision=prep.revision;p.hash=prep.hash;if(!remember(p))return msg('No se pudo conservar la referencia local. No se envio el guardado.','OPERACION CANCELADA');
   metrics.operationId=p.operationId;trace.operationId=p.operationId;started=performance.now();
-  try{const r=await traceCall(trace,'r120OTCommit',()=>apiSilent('r120OTCommit',p));if(token()===t){const step=traceBegin(trace,'showReceipt','Validacion del recibo y actualizacion local');try{metrics.result=showReceipt(p,r,false)||'REVIEW';}finally{traceEnd(trace,step);}}}
+  try{const r=await traceCall(trace,'r120OTCommit',()=>apiSilent('r120OTCommit',p));if(token()===t){closeTiming(trace,r);const step=traceBegin(trace,'showReceipt','Validacion del recibo y actualizacion local');try{metrics.result=showReceipt(p,r,false)||'REVIEW';}finally{traceEnd(trace,step);}}}
   catch(e){metrics.result='RECEIPT_LOOKUP';if(token()===t)metrics.result=(await readReceipt(p,t,trace))||'REVIEW';}
   finally{if(metrics.result==='COMMITTED'&&closeOpen()&&technicalCloseQueue.length)trace.expectNext=true;metrics.commitMs=Math.round(performance.now()-started);console.info('ARMA_R120_CLIENT',JSON.stringify({operationId:p.operationId,kind:p.kind,ms:metrics.commitMs}));}
 }
