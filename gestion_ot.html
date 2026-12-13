@@ -62,6 +62,7 @@
 
 
 
+
 <!-- ARMA-GOT-V0742-VISUAL-BEGIN -->
 <style id="arma-got-v0742-visual-safe">
 /* ==========================================================================
@@ -997,6 +998,10 @@ if(document.readyState!=='loading')armaV0739StyleHero();
 
 
 
+
+
+
+
 <!-- ARMA-GOT-R067-TRACE-BEGIN -->
 <script id="arma-ot-traza-r067">
 
@@ -1466,20 +1471,26 @@ function traceActive(m){return m&&closeTrace===m&&token()===m.sessionKey&&closeO
 function tracePaint(m){
   try{
     if(!traceActive(m))return;
-    const active=m.steps.filter(s=>s.end===null).slice(-1)[0],now=performance.now();
-    const head='TRAZABILIDAD CIERRE | '+m.id+' | '+m.route+(m.admissionReason?' | '+m.admissionReason:'');
-    const current=active?'FUNCION: '+active.name+' | '+traceSec(now-active.start):'ESTADO: '+m.result+(m.expectNext?' | Esperando apertura siguiente':'');
-    const total=(m.recovery?'Consulta de recuperacion: ':'Cierre desde aceptar: ')+traceSec(m.closeMs===null?now-m.start:m.closeMs)+(m.nextMs===null?'':' | Apertura siguiente: '+traceSec(m.nextMs))+(m.nextResult?' | '+m.nextResult:'');
-    const steps=m.steps.map(s=>s.name+' | '+traceSec((s.end===null?now:s.end)-s.start)+(s.end===null?' (en curso)':'')+(s.note?' | '+s.note:''));
-    const detail=[head,current,total,...steps].join('\n');
-    const work=document.getElementById('closeWork');
-    const panel=work&&traceNode('arma-r120-trace-panel',work,work.firstChild);if(panel){panel.style.maxHeight='150px';panel.style.overflowY='auto';}
-    traceText(panel,detail);
-    const load=document.getElementById('loader');
-    const sub=document.getElementById('loadSub');
-    if(load&&sub&&!load.classList.contains('hidden')&&(active||m.closeMs===null))traceText(traceNode('arma-r120-trace-loader',sub.parentNode,sub.nextSibling),[current,total,...steps].join('\n'));
-    else traceText(document.getElementById('arma-r120-trace-loader'),'');
-  }catch(_e){} // Diagnostic UI must never affect business execution.
+    const load=document.getElementById('loader'),sub=document.getElementById('loadSub');
+    if(!load||!sub||load.classList.contains('hidden')||m.closeMs!==null)return;
+    const active=m.steps.filter(s=>s.end===null).slice(-1)[0];
+    const stage=active?active.name:'';
+    const phases={
+      r120OTClosePrepare:['Preparando la decisión','Comprobando autorización, estado y revisión de la OT.','Esperando la confirmación de las condiciones de registro.'],
+      r120OTCommit:['Registrando la decisión','Solicitud de escritura transaccional enviada.','Esperando el resultado y el recibo de la operación.'],
+      otTechnicalCloseAction:['Registrando la decisión','Procesando la solicitud mediante el flujo operativo autorizado.','Esperando la confirmación del registro.'],
+      r120OTReceipt:['Verificando el resultado','Consultando el recibo de la operación ya enviada.','Esperando la confirmación; no se está reenviando el registro.'],
+      showReceipt:['Verificando el recibo','Comprobando la identidad y el resultado de la transacción.','Actualizando la información confirmada.'],
+      colaLocal:['Actualizando el asistente','Retirando la orden confirmada de la cola.','Preparando la siguiente orden disponible.']
+    };
+    const copy=phases[stage]||['Procesando la decisión','Preparando o verificando la respuesta recibida.','La solicitud sigue en curso.'];
+    const elapsed=active?performance.now()-active.start:0;
+    const title=document.getElementById('loadText');
+    if(title&&title.textContent!==copy[0])title.textContent=copy[0];
+    const body=elapsed>=4000?copy[2]:copy[1];
+    if(sub.textContent!==body)sub.textContent=body;
+    sub.setAttribute&&sub.setAttribute('aria-live','polite');
+  }catch(_e){} // Presentation never changes the transaction.
 }
 function traceStopTimer(){try{if(traceTimer!==null)clearInterval(traceTimer);}catch(_e){}traceTimer=null;}
 function traceClear(){traceStopTimer();closeTrace=null;try{traceText(document.getElementById('arma-r120-trace-panel'),'');traceText(document.getElementById('arma-r120-trace-loader'),'');}catch(_e){}}
@@ -1511,6 +1522,50 @@ async function refillCloseSnapshot(t,trace){
   }catch(e){if(epoch===closeSnapshotEpoch&&token()===t&&closeOpen()){closeWork.textContent='NO FUE POSIBLE ACTUALIZAR LA COLA. USE ACTUALIZAR.';if(trace){trace.expectNext=false;trace.nextResult='COLA NO CONFIRMADA';tracePaint(trace);}}}finally{refreshing=false;}
 }
 function closeTiming(trace,r){if(!trace||!r)return;if(Number.isFinite(r.r120RouteMs))trace.steps.push({name:'BACKEND ruta completa',note:'servidor (incluido en llamada)',start:0,end:r.r120RouteMs});const keys=['authAndReadMs','tablesMs','preflightEndMs','finalAuthEndMs','dispatchMs','batchEndMs','receiptEndMs','legacyValidationMs','legacySchemaMs','legacyCloserMs','legacyLeaseMs','legacyRecheckMs','legacyLockWaitMs','legacyReadLockedMs','legacyFinalAuthMs','legacyWriteOTMs','legacyClosureRowMs','legacyHistoryMs','legacyFlushMs','legacyInvalidationMs','legacyLockHoldMs','legacyLeaseReleaseMs','legacyFastSyncMs','legacyPdfEnqueueMs','legacyRemainingMs','totalMs'];const m=r.r120Timing||{};for(const k of keys)if(Number.isFinite(m[k]))trace.steps.push({name:'BACKEND '+k,note:'hito servidor (no sumar)',start:0,end:m[k]});}
+// R120.2 UX: diagnostics of planning/programming; observe real requests, do not change their behavior.
+let planSession='',planSerial=0,planRows=[],planAccepted=null,planLegacyId='';
+const planActionLabels={otPlanningStart:'Inicio de planeación',otPlanningQueue:'Cola de planeación',otAvailability:'Disponibilidad de personal',otWorkspace:'Consulta de workspace',r120OTPilotSnapshot:'Revisión de OT',r120OTPrepare:'Preparación de programación',r120OTCommit:'Escritura atómica',r120OTReceipt:'Consulta de recibo',saveOTProgramacion:'Programación LEGACY',changeOTState:'Cambio de estado de planeación',otReleaseResource:'Liberación de recurso',otWaitResource:'Espera de recurso',getOT:'Verificación canónica'};
+function planReset(t){if(planSession!==t){planSession=t;planRows=[];planAccepted=null;planLegacyId='';try{traceText(document.getElementById('arma-r120-plan-metrics'),'');}catch(_e){}}}
+function planPaint(){
+  try{if(!planSession||token()!==planSession){planReset(token());return;}const host=document.getElementById('tab-program');if(!host)return;
+    const e=traceNode('arma-r120-plan-metrics',host,null);if(!e)return;e.style.maxHeight='220px';e.style.overflowY='auto';e.style.fontVariantNumeric='tabular-nums';
+    const rows=planRows.slice().reverse().map(x=>{const first=x.label+' | '+(x.id?x.id+' | ':'')+(x.end===null?'EN CURSO':traceSec(x.end-x.start))+' | '+x.status;return [first,...x.server.map(y=>'    '+y)].join('\n');});
+    traceText(e,rows.length?['TRAZABILIDAD · PLANEACIÓN Y PROGRAMACIÓN','Tiempos por llamada; los hitos de servidor están incluidos. No sumar llamadas que se solapan.',...rows].join('\n'):'');
+  }catch(_e){}
+}
+function planAdd(t,label,id){planReset(t);const m={seq:++planSerial,label,id:idOK(id)?id:'',start:performance.now(),end:null,status:'EN CURSO',server:[]};planRows.push(m);if(planRows.length>12)planRows.shift();planPaint();return m;}
+function planFinish(t,m,r,status){
+  if(token()!==t||planSession!==t)return;m.end=performance.now();m.status=status;
+  if(r){const d={steps:[]};closeTiming(d,r);m.server=d.steps.map(x=>x.name+' | '+traceSec(x.end-x.start)+' | '+x.note);if(!m.server.length&&r._perf&&Number.isFinite(r._perf.coreMs))m.server.push('BACKEND coreMs | '+traceSec(r._perf.coreMs)+' | incluido');for(const k of ['lockWaitMs','lockHoldMs','capacityMs'])if(r.r120Timing&&Number.isFinite(r.r120Timing[k]))m.server.push('BACKEND '+k+' | '+traceSec(r.r120Timing[k])+' | hito servidor (no sumar)');}
+  try{console.info('ARMA_R120_PLAN_TRACE',JSON.stringify({seq:m.seq,idOT:m.id,function:m.label,ms:traceMs(m.end-m.start),result:m.status,server:m.server}));}catch(_e){}
+  planPaint();
+}
+function planScope(action,data){
+  if(!planActionLabels[action])return false;
+  if(/^r120OT/.test(action))return data&&data.kind==='PROGRAM';
+  if(action==='otWorkspace')return typeof plannerActive!=='undefined'&&plannerActive&&!closeOpen();
+  if(action==='getOT')return !!(data&&((planAccepted&&data.idOT===planAccepted.id)||(planLegacyId&&data.idOT===planLegacyId)));
+  if(action==='changeOTState')return data&&['OTPL','OTPR','OTRPR','OTER'].includes(String(data.nextState||''));
+  return !closeOpen();
+}
+function planResult(action,r){if(!r||r.ok!==true)return 'RESPUESTA NO CONFIRMADA';if(action==='r120OTPilotSnapshot')return r.legacy===true?'RUTA LEGACY':r.legacy===false?'RUTA ATOMIC':'REVISIÓN RECIBIDA';if(action==='r120OTCommit'||action==='r120OTReceipt')return ['COMMITTED','REJECTED','REVIEW','PENDING'].includes(String(r.receiptStatus))?String(r.receiptStatus):'RECIBO NO CLASIFICADO';return 'RESPUESTA OK';}
+if(typeof requestBackend==='function'){
+  const requestOriginal=requestBackend;
+  requestBackend=function(action,data){
+    let m=null,t='';try{t=token();if(t&&planScope(action,data||{}))m=planAdd(t,planActionLabels[action]+' ('+action+')',String(data&&data.idOT||''));}catch(_e){}
+    // Exactly the original promise is returned. The observer is detached and cannot trigger a retry.
+    let result;try{result=requestOriginal.apply(this,arguments);}catch(e){if(m)try{planFinish(t,m,null,'SIN RESPUESTA VÁLIDA');}catch(_e){}throw e;}
+    if(m)try{Promise.resolve(result).then(r=>{try{planFinish(t,m,r,planResult(action,r));}catch(_e){}},()=>{try{planFinish(t,m,null,'SIN RESPUESTA VÁLIDA');}catch(_e){}});}catch(_e){}
+    return result;
+  };
+}
+function planAcceptedStart(p,t){try{if(p.kind==='PROGRAM'){planAccepted=planAdd(t,'Programación desde aceptar',p.idOT);return planAccepted;}}catch(_e){}return null;}
+function planAcceptedEnd(t,m,status){try{if(m)planFinish(t,m,null,status);if(planAccepted===m)planAccepted=null;}catch(_e){}}
+// Record total next opening, including cache path, not merely network; wrapper preserves result and promise.
+if(typeof plannerNext==='function'){
+  const plannerNextOriginal=plannerNext;plannerNext=function(){let t='',m=null;try{t=token();if(t&&typeof plannerActive!=='undefined'&&plannerActive&&!closeOpen())m=planAdd(t,'Apertura siguiente OT (incluye caché)','');}catch(_e){}let r;try{r=plannerNextOriginal.apply(this,arguments);}catch(e){if(m)try{planFinish(t,m,null,'SIN CONFIRMACIÓN');}catch(_e){}throw e;}if(m)Promise.resolve(r).then(()=>{try{if(typeof plannerActive!=='undefined'&&plannerActive&&idOK(selectedId))m.id=String(selectedId);planFinish(t,m,null,typeof plannerActive!=='undefined'&&plannerActive?'RECORRIDO ACTIVO':'RECORRIDO FINALIZADO');}catch(_e){}},()=>{try{planFinish(t,m,null,'SIN CONFIRMACIÓN');}catch(_e){}});return r;};
+}
+
 function showReceipt(p,r,recovered){
   if(!r||r.operationId!==p.operationId||r.idOT!==p.idOT||r.kind!==p.kind||!p.hash||r.hash!==p.hash){unknown(p);return;}
   if(r.receiptStatus==='COMMITTED'){
@@ -1532,7 +1587,7 @@ async function transact(p,label,observedState,legacy){
   const pending=recall(p.idOT);if(pending){await readReceipt(pending,t);return;}
   let snapshot;try{snapshot=await apiSilent('r120OTPilotSnapshot',{idOT:p.idOT,kind:p.kind});}catch(e){return msg(apiErrorText(e),'NO FUE POSIBLE PREPARAR');}
   if(!sameContext(p,t)||!snapshot||snapshot.idOT!==p.idOT||snapshot.kind!==p.kind||snapshot.estado!==observedState)return msg('La OT o la sesion cambio. Reconsulte antes de continuar.','RECONSULTAR');
-  if(snapshot.legacy===true)return legacy();
+  if(snapshot.legacy===true){planLegacyId=p.idOT;try{return await legacy();}finally{if(planLegacyId===p.idOT)planLegacyId='';}}
   const shown=p.kind==='PROGRAM'?selectedOT:technicalCloseCurrent.ot;const a=Date.parse(shown.FECHA_ULTIMA_TRANSICION||''),b=Date.parse((snapshot.ot||{}).transicion||'');if(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)>1000)return msg('La revision visible cambio. Reconsulte antes de continuar.','RECONSULTAR');
   if(!globalThis.crypto||typeof crypto.randomUUID!=='function')return msg('El navegador no dispone de un identificador seguro para registrar la operacion.','OPERACION NO ENVIADA');
   p.operationId=crypto.randomUUID();
@@ -1543,11 +1598,11 @@ async function transact(p,label,observedState,legacy){
   if(!(await confirmArma(label,'A.R.M.A. | Confirmar operacion')))return;
   if(!sameContext(p,t))return msg('La OT o la sesion cambio. No se envio la solicitud.','OPERACION CANCELADA');
   p.revision=prep.revision;p.hash=prep.hash;if(!remember(p))return msg('No se pudo conservar la referencia local de la operacion. No se envio el guardado.','OPERACION CANCELADA');
-  const start=performance.now();
+  const start=performance.now(),plan=planAcceptedStart(p,t);let outcome='REVIEW';
   showLoad(progressLabel(p.kind));
-  try{const res=await apiSilent('r120OTCommit',p);if(token()===t)showReceipt(p,res,false);}
-  catch(e){if(token()===t)await readReceipt(p,t);}
-  finally{hideLoad();console.info('ARMA_R120_CLIENT',JSON.stringify({operationId:p.operationId,kind:p.kind,ms:Math.round(performance.now()-start)}));}
+  try{const res=await apiSilent('r120OTCommit',p);if(token()===t)outcome=showReceipt(p,res,false)||'REVIEW';}
+  catch(e){if(token()===t)outcome=(await readReceipt(p,t))||'REVIEW';}
+  finally{hideLoad();planAcceptedEnd(t,plan,outcome);console.info('ARMA_R120_CLIENT',JSON.stringify({operationId:p.operationId,kind:p.kind,ms:Math.round(performance.now()-start)}));}
 }
 saveProgram=async function(){
   if(busy||refreshing)return;
@@ -1568,6 +1623,34 @@ saveProgram=async function(){
     await transact(p,'\u00bfConfirma la programacion de '+id+' para el '+formatDate(date)+' con '+persons.length+' tecnico(s) y '+mins+' minutos por persona?',state,original);
   }finally{busy=false;}
 };
+// R120.2 UX: editable decision templates, no default approval and no additional API call.
+const closePresets=[
+  ['Cumplimiento del alcance','Se verifica el cumplimiento del alcance de la orden de trabajo y se aprueba su cierre técnico.'],
+  ['Documentación conforme','Se revisa la documentación de la ejecución y se aprueba el cierre técnico, sin observaciones adicionales.'],
+  ['Actividad programada cumplida','Se valida la ejecución de la actividad programada de acuerdo con el reporte registrado y se autoriza el cierre técnico.'],
+  ['Sin novedades que impidan el cierre','Se verifica el reporte de la intervención y no se identifican novedades que impidan el cierre técnico.'],
+  ['Cierre con observaciones registradas','Se revisa la ejecución documentada y se autoriza el cierre técnico; las observaciones consignadas se conservan como parte de la trazabilidad de la OT.']
+];
+function installClosePresets(){
+  try{
+    const field=document.getElementById('closeNote');if(!field||!field.parentNode||document.getElementById('arma-r120-close-preset'))return;
+    const host=field.parentNode,wrap=document.createElement('div');wrap.style.cssText='display:grid;gap:5px;margin:0 0 7px;';
+    const label=document.createElement('label');label.htmlFor='arma-r120-close-preset';label.textContent='NOTA PREDEFINIDA (SOLO CIERRE OTCT)';
+    const sel=document.createElement('select');sel.id='arma-r120-close-preset';sel.style.cssText='width:100%;min-width:0;';
+    const custom=document.createElement('option');custom.value='';custom.textContent='Comentario personalizado';sel.appendChild(custom);
+    closePresets.forEach((p,i)=>{const o=document.createElement('option');o.value=String(i+1);o.textContent=p[0];sel.appendChild(o);});
+    sel.value='';let previous='',draft=String(field.value||'');
+    sel.addEventListener('change',()=>{if(previous==='')draft=String(field.value||'');const p=closePresets[Number(sel.value)-1];field.value=p?p[1]:draft;previous=sel.value;field.dispatchEvent(new Event('input',{bubbles:true}));});
+    const help=document.createElement('small');help.textContent='Elija una opción acorde con lo verificado. Puede editar la nota. Para devolver o reprogramar, use un comentario personalizado.';help.style.cssText='font:11px/1.4 Segoe UI,Arial,sans-serif;color:#496781;';
+    wrap.appendChild(label);wrap.appendChild(sel);wrap.appendChild(help);host.insertBefore(wrap,field);
+  }catch(_e){} // The original free text remains available if the control cannot be created.
+}
+function closePresetAllowed(action,note){
+  if(action==='CLOSE')return true;
+  const sel=document.getElementById('arma-r120-close-preset');
+  return !(sel&&sel.value)&&!closePresets.some(p=>p[1]===note);
+}
+
 // Precarga de una sola OTD: lectura normal con sesion, identidad y caducidad.
 // No se adelanta la escritura ni la autorizacion. La preparacion posterior relee la OT canonica.
 if(typeof renderTechnicalClose==='function'&&typeof openTechnicalCloseOT==='function'){
@@ -1581,7 +1664,7 @@ if(typeof renderTechnicalClose==='function'&&typeof openTechnicalCloseOT==='func
     const w={id:target,token:t,done:false,at:0,detail:null,started:performance.now(),ms:null,status:'PENDING'};warm=w;
     w.promise=Promise.resolve().then(()=>apiSilent('r120OTClosePrefetch',{idOT:target})).then(d=>{w.detail=valid(d,target)&&/^[0-9a-f]{64}$/.test(String(d.r120PrefetchRevision||''))?d:null;w.status=w.detail?'READY':'REJECTED';return w.detail;},e=>{w.status='REJECTED';return null;}).finally(()=>{w.done=true;w.at=performance.now();w.ms=traceMs(w.at-w.started);});
   }
-  renderTechnicalClose=function(d){const r=renderOriginal.apply(this,arguments);nextWarm();return r;};
+  renderTechnicalClose=function(d){const r=renderOriginal.apply(this,arguments);installClosePresets();nextWarm();return r;};
   openTechnicalCloseOT=async function(id,forceFresh=false){
     id=String(id||'');const t=token(),n=++nav,started=performance.now();if(!idOK(id)||!t)return;
     const trace=traceNextCandidate(id,t);if(trace){trace.nextId=id;trace.expectNext=false;}
@@ -1659,6 +1742,7 @@ submitTechnicalClose=async function(action){
     if(!idOK(id)||!t||state!=='OTD')return msg('Seleccione una OT documentada.','CIERRE TECNICO');
     if(!person||!note)return msg('Responsable y nota son obligatorios.','CIERRE TECNICO');
     if(!['CLOSE','REDOCUMENT','REPROGRAM'].includes(action))return;
+    if(!closePresetAllowed(action,note))return msg('Para devolver o reprogramar, seleccione comentario personalizado y describa el motivo.','NOTA DE DECISION');
     const createOT=chk('closeCreateOT'),createSR=chk('closeCreateSR'),createAction=chk('closeCreateAction'),otDescription=val('closeOTDesc').trim(),srDescription=val('closeSRDesc').trim(),actionDescription=val('closeActionDesc').trim(),otPriority=val('closeOTPriority')||'P3';
     if(action!=='CLOSE'&&(createOT||createSR||createAction))return msg('Los derivados solo se crean al cerrar tecnicamente la OT.','CIERRE TECNICO');
     if((createOT&&!otDescription)||(createSR&&!srDescription)||(createAction&&!actionDescription))return msg('Diligencie las descripciones de los derivados.','CIERRE TECNICO');
