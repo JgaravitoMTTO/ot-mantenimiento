@@ -63,6 +63,7 @@
 
 
 
+
 <!-- ARMA-GOT-V0742-VISUAL-BEGIN -->
 <style id="arma-got-v0742-visual-safe">
 /* ==========================================================================
@@ -1002,6 +1003,10 @@ if(document.readyState!=='loading')armaV0739StyleHero();
 
 
 
+
+
+
+
 <!-- ARMA-GOT-R067-TRACE-BEGIN -->
 <script id="arma-ot-traza-r067">
 
@@ -1524,7 +1529,7 @@ async function refillCloseSnapshot(t,trace){
 function closeTiming(trace,r){if(!trace||!r)return;if(Number.isFinite(r.r120RouteMs))trace.steps.push({name:'BACKEND ruta completa',note:'servidor (incluido en llamada)',start:0,end:r.r120RouteMs});const keys=['authAndReadMs','tablesMs','preflightEndMs','finalAuthEndMs','dispatchMs','batchEndMs','receiptEndMs','legacyValidationMs','legacySchemaMs','legacyCloserMs','legacyLeaseMs','legacyRecheckMs','legacyLockWaitMs','legacyReadLockedMs','legacyFinalAuthMs','legacyWriteOTMs','legacyClosureRowMs','legacyHistoryMs','legacyFlushMs','legacyInvalidationMs','legacyLockHoldMs','legacyLeaseReleaseMs','legacyFastSyncMs','legacyPdfEnqueueMs','legacyRemainingMs','totalMs'];const m=r.r120Timing||{};for(const k of keys)if(Number.isFinite(m[k]))trace.steps.push({name:'BACKEND '+k,note:'hito servidor (no sumar)',start:0,end:m[k]});}
 // R120.2 UX: diagnostics of planning/programming; observe real requests, do not change their behavior.
 let planSession='',planSerial=0,planRows=[],planAccepted=null,planLegacyId='';
-const planActionLabels={otPlanningStart:'Inicio de planeación',otPlanningQueue:'Cola de planeación',otAvailability:'Disponibilidad de personal',otWorkspace:'Consulta de workspace',r120OTPilotSnapshot:'Revisión de OT',r120OTPrepare:'Preparación de programación',r120OTCommit:'Escritura atómica',r120OTReceipt:'Consulta de recibo',saveOTProgramacion:'Programación LEGACY',changeOTState:'Cambio de estado de planeación',otReleaseResource:'Liberación de recurso',otWaitResource:'Espera de recurso',getOT:'Verificación canónica'};
+const planActionLabels={otPlanningStart:'Inicio de planeación',otPlanningQueue:'Cola de planeación',otAvailability:'Disponibilidad de personal',otWorkspace:'Consulta de workspace',r120OTPilotSnapshot:'Revisión de OT',r120OTPrepare:'Preparación de programación',r120OTProgramPrepare:'Admisión y preparación de programación',r120OTCommit:'Escritura atómica',r120OTReceipt:'Consulta de recibo',saveOTProgramacion:'Programación LEGACY',changeOTState:'Cambio de estado de planeación',otReleaseResource:'Liberación de recurso',otWaitResource:'Espera de recurso',getOT:'Verificación canónica'};
 function planReset(t){if(planSession!==t){planSession=t;planRows=[];planAccepted=null;planLegacyId='';try{traceText(document.getElementById('arma-r120-plan-metrics'),'');}catch(_e){}}}
 function planPaint(){
   try{if(!planSession||token()!==planSession){planReset(token());return;}const host=document.getElementById('tab-program');if(!host)return;
@@ -1536,7 +1541,7 @@ function planPaint(){
 function planAdd(t,label,id){planReset(t);const m={seq:++planSerial,label,id:idOK(id)?id:'',start:performance.now(),end:null,status:'EN CURSO',server:[]};planRows.push(m);if(planRows.length>12)planRows.shift();planPaint();return m;}
 function planFinish(t,m,r,status){
   if(token()!==t||planSession!==t)return;m.end=performance.now();m.status=status;
-  if(r){const d={steps:[]};closeTiming(d,r);m.server=d.steps.map(x=>x.name+' | '+traceSec(x.end-x.start)+' | '+x.note);if(!m.server.length&&r._perf&&Number.isFinite(r._perf.coreMs))m.server.push('BACKEND coreMs | '+traceSec(r._perf.coreMs)+' | incluido');for(const k of ['lockWaitMs','lockHoldMs','capacityMs'])if(r.r120Timing&&Number.isFinite(r.r120Timing[k]))m.server.push('BACKEND '+k+' | '+traceSec(r.r120Timing[k])+' | hito servidor (no sumar)');}
+  if(r){const d={steps:[]};closeTiming(d,r);m.server=d.steps.map(x=>x.name+' | '+traceSec(x.end-x.start)+' | '+x.note);if(!m.server.length&&r._perf&&Number.isFinite(r._perf.coreMs))m.server.push('BACKEND coreMs | '+traceSec(r._perf.coreMs)+' | incluido');if(r.performance&&r.performance.programSource){const source=String(r.performance.programSource);if(/^[A-Z0-9_]{1,80}$/.test(source))m.server.push('CARGA '+source+' | '+(r.performance.programCacheHit?'HIT':'MISS')+' | filas '+Number(r.performance.programRowsRead||0));}for(const k of ['lockWaitMs','lockHoldMs','capacityMs'])if(r.r120Timing&&Number.isFinite(r.r120Timing[k]))m.server.push('BACKEND '+k+' | '+traceSec(r.r120Timing[k])+' | hito servidor (no sumar)');}
   try{console.info('ARMA_R120_PLAN_TRACE',JSON.stringify({seq:m.seq,idOT:m.id,function:m.label,ms:traceMs(m.end-m.start),result:m.status,server:m.server}));}catch(_e){}
   planPaint();
 }
@@ -1548,7 +1553,7 @@ function planScope(action,data){
   if(action==='changeOTState')return data&&['OTPL','OTPR','OTRPR','OTER'].includes(String(data.nextState||''));
   return !closeOpen();
 }
-function planResult(action,r){if(!r||r.ok!==true)return 'RESPUESTA NO CONFIRMADA';if(action==='r120OTPilotSnapshot')return r.legacy===true?'RUTA LEGACY':r.legacy===false?'RUTA ATOMIC':'REVISIÓN RECIBIDA';if(action==='r120OTCommit'||action==='r120OTReceipt')return ['COMMITTED','REJECTED','REVIEW','PENDING'].includes(String(r.receiptStatus))?String(r.receiptStatus):'RECIBO NO CLASIFICADO';return 'RESPUESTA OK';}
+function planResult(action,r){if(!r||r.ok!==true)return 'RESPUESTA NO CONFIRMADA';if(action==='r120OTPilotSnapshot'||action==='r120OTProgramPrepare'){const reason=String(r.reason||'');const blockers=Array.isArray(r.workerBlockers)?r.workerBlockers.filter(x=>/^[A-Z0-9_]{1,40}$/.test(x)):[];return r.legacy===true?'RUTA LEGACY'+(/^[A-Z0-9_]{1,100}$/.test(reason)?' / '+reason:'')+(blockers.length?' / '+blockers.join(','):''):r.legacy===false?'RUTA ATOMIC':'REVISIÓN RECIBIDA';}if(action==='r120OTCommit'||action==='r120OTReceipt')return ['COMMITTED','REJECTED','REVIEW','PENDING'].includes(String(r.receiptStatus))?String(r.receiptStatus):'RECIBO NO CLASIFICADO';return 'RESPUESTA OK';}
 if(typeof requestBackend==='function'){
   const requestOriginal=requestBackend;
   requestBackend=function(action,data){
@@ -1585,17 +1590,18 @@ async function readReceipt(p,t,trace){
 async function transact(p,label,observedState,legacy){
   const t=token();if(!t||!idOK(p.idOT))return;
   const pending=recall(p.idOT);if(pending){await readReceipt(pending,t);return;}
-  let snapshot;try{snapshot=await apiSilent('r120OTPilotSnapshot',{idOT:p.idOT,kind:p.kind});}catch(e){return msg(apiErrorText(e),'NO FUE POSIBLE PREPARAR');}
-  if(!sameContext(p,t)||!snapshot||snapshot.idOT!==p.idOT||snapshot.kind!==p.kind||snapshot.estado!==observedState)return msg('La OT o la sesion cambio. Reconsulte antes de continuar.','RECONSULTAR');
-  if(snapshot.legacy===true){planLegacyId=p.idOT;try{return await legacy();}finally{if(planLegacyId===p.idOT)planLegacyId='';}}
-  const shown=p.kind==='PROGRAM'?selectedOT:technicalCloseCurrent.ot;const a=Date.parse(shown.FECHA_ULTIMA_TRANSICION||''),b=Date.parse((snapshot.ot||{}).transicion||'');if(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)>1000)return msg('La revision visible cambio. Reconsulte antes de continuar.','RECONSULTAR');
   if(!globalThis.crypto||typeof crypto.randomUUID!=='function')return msg('El navegador no dispone de un identificador seguro para registrar la operacion.','OPERACION NO ENVIADA');
-  p.operationId=crypto.randomUUID();
-  let prep;
-  try{prep=await apiSilent('r120OTPrepare',{idOT:p.idOT,kind:p.kind,operationId:p.operationId,data:p.data,observedRevision:snapshot.revision});}
+  p.operationId=crypto.randomUUID();let prep;
+  try{prep=await apiSilent('r120OTProgramPrepare',{idOT:p.idOT,kind:p.kind,operationId:p.operationId,data:p.data});}
   catch(e){return msg(apiErrorText(e),'PREPARACION NO DISPONIBLE');}
+  if(!sameContext(p,t)||!prep||prep.idOT!==p.idOT||prep.kind!==p.kind||String(prep.estado)!==String(observedState))return msg('La OT o la sesion cambio. Reconsulte antes de continuar.','RECONSULTAR');
+  const shown=selectedOT;const a=Date.parse(shown.FECHA_ULTIMA_TRANSICION||''),b=Date.parse((prep.ot||{}).transicion||'');if(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)>1000)return msg('La revision visible cambio. Reconsulte antes de continuar.','RECONSULTAR');
+  if(val('programDate')!==p.data.FECHA_PROGRAMADA)return msg('La fecha cambió. Consulte disponibilidad de nuevo.','RECONSULTAR');
+  if(prep.legacy===true){planLegacyId=p.idOT;try{return await legacy();}finally{if(planLegacyId===p.idOT)planLegacyId='';}}
+  if(prep.legacy!==false)return msg('Ruta no confirmada. No se envio la operacion.','RECONSULTAR');
   if(!sameContext(p,t)||prep.idOT!==p.idOT||prep.kind!==p.kind||prep.operationId!==p.operationId||!(/^[0-9a-f]{64}$/.test(String(prep.hash||'')))||!(/^[0-9a-f]{64}$/.test(String(prep.revision||'')))||String(prep.estado)!==String(observedState))return msg('La OT o la sesion cambio. Reconsulte antes de guardar.','RECONSULTAR');
   if(!(await confirmArma(label,'A.R.M.A. | Confirmar operacion')))return;
+  if(val('programDate')!==p.data.FECHA_PROGRAMADA)return msg('La fecha cambió. No se envio el guardado.','RECONSULTAR');
   if(!sameContext(p,t))return msg('La OT o la sesion cambio. No se envio la solicitud.','OPERACION CANCELADA');
   p.revision=prep.revision;p.hash=prep.hash;if(!remember(p))return msg('No se pudo conservar la referencia local de la operacion. No se envio el guardado.','OPERACION CANCELADA');
   const start=performance.now(),plan=planAcceptedStart(p,t);let outcome='REVIEW';
@@ -1756,6 +1762,87 @@ submitTechnicalClose=async function(action){
     finally{hideLoad();metrics.acceptToEndMs=Math.round(performance.now()-accepted);traceFinish(trace,metrics);console.info('ARMA_R120_CLOSE_PERF',JSON.stringify(metrics));}
   }finally{busy=false;}
 };
+// R121 layout: move existing nodes, no duplicate IDs, handlers or permissions.
+function r121Layout(){
+  try{
+    const hero=document.querySelector('.hero'),head=hero&&hero.querySelector('h2'),actions=hero&&hero.querySelector('.hero-actions');
+    const manual=document.querySelector('.manual-tools'),ref=manual&&manual.querySelector('.manual-ref');
+    if(!hero||!head||!actions||!manual||document.getElementById('arma-r121-layout-css'))return;
+    const css=document.createElement('style');css.id='arma-r121-layout-css';css.textContent=`
+      .hero .arma-r121-ref{display:flex!important;gap:7px;margin-top:8px;justify-content:flex-start;flex-wrap:wrap}
+      .hero .arma-r121-ref span{background:#ffffff24!important;color:white!important;border:1px solid #ffffff55!important;padding:5px 9px!important;border-radius:18px;font-size:11px!important}
+      .arma-r121-manual{min-width:110px;max-width:300px;color:#09365d;border-radius:12px;background:#f4f8fb;align-self:center;padding:8px 10px;font:700 11px Segoe UI,Arial,sans-serif}
+      .arma-r121-manual summary{cursor:pointer;white-space:normal;padding:7px 2px}
+      .arma-r121-manual .manual-tools{display:block!important;background:none!important;border:0!important;box-shadow:none!important;margin:0!important;padding:4px!important}
+      .arma-r121-manual .manual-title{display:none!important}
+      .arma-r121-manual .manual-actions{display:grid!important;gap:5px!important;justify-items:stretch!important}
+      .arma-r121-manual .manual-btn{white-space:normal;min-height:30px;max-width:100%}
+      #plannerRun:not(.hidden) .planner-float-body{display:grid!important;grid-template-columns:minmax(210px,2fr) minmax(160px,1fr) minmax(190px,auto);grid-template-areas:'current count actions' 'current bar actions';gap:6px 14px!important;align-items:center!important;padding:10px 12px!important}
+      #plannerRun .planner-current{grid-area:current;margin:0!important;min-width:0;overflow-wrap:anywhere;padding:8px 11px!important}
+      #plannerRun .planner-progress{grid-area:bar;margin:0!important;min-width:0;width:100%!important}
+      #plannerRun #plannerRunCount{grid-area:count;margin:0!important;overflow-wrap:anywhere;font-size:11px!important}
+      #plannerRun .planner-float-actions{grid-area:actions;display:flex!important;flex-wrap:wrap;gap:6px!important;justify-content:flex-end!important;align-items:center!important;margin:0!important}
+      #plannerRun .planner-float-actions .btn{min-width:0!important;width:auto!important;padding:8px 12px!important}
+      .arma-r121-days{display:grid;gap:5px;margin-top:7px;width:100%;grid-column:1/-1}
+      .arma-r121-days .r121-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+      .arma-r121-days button{border:1px solid #c3d7e6;background:#f3f8fc;color:#123e63;border-radius:7px;min-width:0;padding:6px 2px;font:700 11px Segoe UI,Arial,sans-serif;cursor:pointer}
+      .arma-r121-days button[aria-pressed=true]{background:#075c9e;color:white;border-color:#075c9e}
+      .arma-r121-days .r121-nav{display:flex;justify-content:space-between;align-items:center;gap:5px;font:700 11px Segoe UI,Arial,sans-serif;color:#224f71}
+      .arma-r121-days .r121-nav button{padding:5px 8px}
+      @media(max-width:850px){#plannerRun:not(.hidden) .planner-float-body{grid-template-columns:1fr 1fr;grid-template-areas:'current current' 'count actions' 'bar actions'}}
+      @media(max-width:520px){#plannerRun:not(.hidden) .planner-float-body{grid-template-columns:1fr;grid-template-areas:'current' 'count' 'bar' 'actions'}.arma-r121-days button{font-size:9px}}
+    `;document.head.appendChild(css);
+    if(ref){ref.classList.add('arma-r121-ref');head.parentNode.appendChild(ref);}
+    const details=document.createElement('details');details.className='arma-r121-manual';const summary=document.createElement('summary');summary.textContent='Controles manuales';details.appendChild(summary);details.appendChild(manual);actions.insertBefore(details,actions.querySelector('a.home')||null);
+  }catch(e){console.warn('R121_LAYOUT',String(e.message||e));}
+}
+function r121ISO(d){return d.toISOString().slice(0,10);}
+function r121Day(s){if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return null;const d=new Date(s+'T12:00:00Z');return Number.isFinite(d.getTime())&&r121ISO(d)===s?d:null;}
+function r121Monday(s){const d=r121Day(s);if(!d)return null;d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d;}
+function r121Today(){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const o={};p.forEach(x=>o[x.type]=x.value);return o.year+'-'+o.month+'-'+o.day;}
+function r121ClearAvailability(){try{availability=[];const box=document.getElementById('availabilityBox');if(box)box.textContent='Fecha modificada. Confirme la nueva fecha para consultar disponibilidad.';const over=document.getElementById('capacityOverride');if(over)over.checked=false;const why=document.getElementById('capacityOverrideReason');if(why)why.value='';}catch(_e){}}
+function r121DateUI(){
+  try{
+    const input=document.getElementById('programDate');if(!input||!input.parentNode||input.dataset.r121Calendar==='1')return;
+    input.dataset.r121Calendar='1';const host=document.createElement('div');host.className='arma-r121-days';input.parentNode.appendChild(host);let monday=r121Monday(input.value)||r121Monday(r121Today());if(!monday)return;
+    const paint=()=>{host.replaceChildren();const nav=document.createElement('div');nav.className='r121-nav';const prev=document.createElement('button'),next=document.createElement('button'),label=document.createElement('span');prev.type=next.type='button';prev.textContent='‹ Semana';next.textContent='Semana ›';const last=new Date(monday);last.setUTCDate(last.getUTCDate()+6);label.textContent=r121ISO(monday).split('-').reverse().join('/')+' – '+r121ISO(last).split('-').reverse().join('/');prev.onclick=()=>{monday.setUTCDate(monday.getUTCDate()-7);paint();};next.onclick=()=>{monday.setUTCDate(monday.getUTCDate()+7);paint();};nav.append(prev,label,next);host.appendChild(nav);const grid=document.createElement('div');grid.className='r121-week';['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].forEach((day,i)=>{const d=new Date(monday);d.setUTCDate(d.getUTCDate()+i);const iso=r121ISO(d),b=document.createElement('button');b.type='button';b.textContent=day+' '+iso.slice(8)+'/'+iso.slice(5,7);b.setAttribute('aria-pressed',String(input.value===iso));b.title=iso;b.disabled=input.disabled||(input.min&&iso<input.min)||(input.max&&iso>input.max);b.onclick=()=>{if(b.disabled)return;if(input.value!==iso){input.value=iso;input.dispatchEvent(new Event('change',{bubbles:true}));}paint();};grid.appendChild(b);});host.appendChild(grid);};
+    let lastValue=input.value;input.addEventListener('change',()=>{if(input.value!==lastValue){lastValue=input.value;r121ClearAvailability();}monday=r121Monday(input.value)||monday;paint();});paint();
+  }catch(e){console.warn('R121_DATE_UI',String(e.message||e));}
+}
+let r121AvailabilityFlight=null;
+if(typeof loadAvailability==='function'){
+  loadAvailability=async function(){
+    if(busy||refreshing||r121AvailabilityFlight)return;
+    if(!selectedId)return msg('SELECCIONE UNA OT');
+    const d=document.getElementById('programDate');if(!d||!r121Day(d.value))return msg('SELECCIONE FECHA');
+    const date=d.value,id=String(selectedId),t=token();if(!t)return;
+    const req={date,id,t,d};r121AvailabilityFlight=req;r121ClearAvailability();
+    const current=()=>token()===t&&String(selectedId||'')===id&&document.getElementById('programDate')===d&&d.value===date;
+    try{
+      // The existing button is the explicit confirmation of this read-only date selection.
+      const j=await api('otAvailability',{date,idOT:id});
+      if(!current())return;
+      if(!j||j.ok!==true||String(j.date||'')!==date)throw Error('FECHA DE DISPONIBILIDAD NO CONFIRMADA');
+      availability=j.rows||[];
+      window.ARMA_R823_CANONICAL_MIN=Number(j.durationCanonicalMin||0);
+      window.ARMA_R823_DURATION_SOURCE=String(j.durationSource||'');
+      const minEl=document.getElementById('programMinutes');if(minEl){minEl.value=window.ARMA_R823_CANONICAL_MIN||selectedOT.DURACION_ESTIMADA_MIN||'';minEl.readOnly=true;}
+      renderAvailability(j.warning);
+    }catch(e){if(current()){r121ClearAvailability();msg(apiErrorText(e),'NO FUE POSIBLE CONSULTAR DISPONIBILIDAD');}}
+    finally{if(r121AvailabilityFlight===req)r121AvailabilityFlight=null;}
+  };
+}
+
+function r121Init(){r121Layout();r121DateUI();try{const host=document.getElementById('workflowPanel');if(host&&typeof MutationObserver==='function')new MutationObserver(()=>r121DateUI()).observe(host,{childList:true});}catch(_e){}}
+try{if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',r121Init,{once:true});else r121Init();}catch(_e){}
+// Passive HTTP attempt timing, no retry and no logging of credentials or payload.
+if(typeof window.fetch==='function'){
+  const r121Fetch=window.fetch;
+  window.fetch=function(resource,options){let m=null,t='';try{const p=options&&typeof options.body==='string'?JSON.parse(options.body):null;if(p&&['otAvailability','r120OTProgramPrepare','saveOTProgramacion'].includes(p.action)&&(!p.kind||p.kind==='PROGRAM')&&!closeOpen()){t=token();if(t&&p.token===t)m=planAdd(t,'Intento HTTP '+p.action,String(p.idOT||''));}}catch(_e){}
+    let result;try{result=r121Fetch.apply(this,arguments);}catch(e){if(m)try{planFinish(t,m,null,'FALLO HTTP');}catch(_e){}throw e;}
+    if(m)try{Promise.resolve(result).then(r=>{try{planFinish(t,m,null,r&&r.ok?'CABECERAS RECIBIDAS':'HTTP NO OK');}catch(_e){}},()=>{try{planFinish(t,m,null,'FALLO / ABORTO HTTP');}catch(_e){}});}catch(_e){}return result;};
+}
+
 })();
 
 </script><!-- ARMA-GOT-R120-END -->
