@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#004b9b">
+<meta name="arma-rot-build" content="R120.0">
 <title>ARMA | REPORTAR OT</title>
 <link rel="manifest" href="manifest.webmanifest">
 <script data-arma-pwa-navigation="1" defer src="arma-pwa-navigation.js"></script>
@@ -233,7 +234,13 @@ openOT=async function(id){selectedId=id;document.querySelectorAll('.ot').forEach
 loadList=async function(p=1){const state=byId('stateFilter').value,q=byId('search').value,old=byId('pageText').textContent;byId('pageText').textContent='ACTUALIZANDO...';try{const j=await rot712Read('techOTList',{filters:{state:state,q:q,page:p,pageSize:30}},12000);rot712ApplyGenerations(j,true);paintList(j);if(state==='OTE'&&!q&&p===1&&boot){boot.counts=j.counts||boot.counts;boot.list=j.list;boot.otGeneration=j.otGeneration||boot.otGeneration;boot.detailGeneration=j.detailGeneration||boot.detailGeneration;rot7WriteBoot(boot)}}catch(e){byId('pageText').textContent=old;msg(e.message,'NO FUE POSIBLE CONSULTAR OT')}};
 reloadPerson=async function(){selected=null;selectedId='';clearDetailCache();byId('otList').innerHTML='<div class="empty">CARGANDO OT ASIGNADAS...</div>';try{const j=await rot712Read('techOTBootstrap',{filters:{state:'OTE',page:1,pageSize:30}},15000);rot7ApplyBoot(j,'BACKEND')}catch(e){msg(e.message,'NO FUE POSIBLE CAMBIAR PERSONA')}};
 async function rot712ValidateCachedBoot(box){try{const g=await rot712Read('techOTGeneration',{},7000);rot712ApplyGenerations(g,true);const same=String(g.detailGeneration||'')===String(box.data.detailGeneration||'')&&String(g.otGeneration||'')===String(box.data.otGeneration||'');if(same)return;const fresh=await rot712Read('techOTBootstrap',{filters:{state:'OTE',page:1,pageSize:30}},15000);if(fresh&&fresh.ok)rot7ApplyBoot(fresh,'BACKEND')}catch(e){console.warn('ARMA Reportar OT background validation',e)}}
-async function rot712Init(){if(!token()){location.href='main.html';return}const sl=rot712SessionLabel();if(sl)byId('userPill').textContent=sl;byId('stateFilter').addEventListener('change',()=>{if(rot7TransitionBusy)return;rot109Epoch++;selectedId='';selected=null;byId('detail').textContent='SELECCIONE UNA OT DE SU BANDEJA.';loadList(1)});byId('search').addEventListener('keydown',e=>{if(e.key==='Enter')loadList(1)});const box=null;/* R119: bandeja operativa requiere consulta nueva al entrar. */if(box&&box.data){rot7ApplyBoot(box.data,'CACHE');if(box.age<ROT712_BOOT_TRUST){setTimeout(()=>rot712ValidateCachedBoot(box),700);return}rot712ValidateCachedBoot(box);return}byId('otList').innerHTML='<div class="empty">CARGANDO OT ASIGNADAS...</div>';byId('pageText').textContent='CARGANDO...';rot7DelayedLoad('CARGANDO OT ASIGNADAS...');try{const j=await rot712Read('techOTBootstrap',{filters:{state:'OTE',page:1,pageSize:30}},15000);rot7EndDelayedLoad();rot7ApplyBoot(j,'BACKEND')}catch(e){rot7EndDelayedLoad();byId('pageText').textContent='SIN DATOS';msg(e.message,'NO FUE POSIBLE INICIAR REPORTAR OT')}}
+async function rot712Init(){
+ if(!token()){location.href='main.html';return}
+ const sl=rot712SessionLabel();if(sl)byId('userPill').textContent=sl;
+ byId('stateFilter').addEventListener('change',()=>{if(rot7TransitionBusy||rot120BootBusy)return;rot109Epoch++;selectedId='';selected=null;byId('detail').textContent='SELECCIONE UNA OT DE SU BANDEJA.';loadList(1)});
+ byId('search').addEventListener('keydown',e=>{if(e.key==='Enter')loadList(1)});
+ await rot120Bootstrap();
+}
 // === REPORTAR OT V07.14 FINAL / ASYNC SCHEDULE + DETAIL RECOVERY ===
 const ROT714_SCHEDULE_TTL=21600000;function rot714ScheduleKey(id){return 'ARMA_ROT_R29_SCHEDULE_'+(rot7SessionUser()||'USR')+'_'+String(actingIdPersona||'SELF')+'_'+String(id||'')}function rot714ReadScheduleCache(id){try{const b=JSON.parse(localStorage.getItem(rot714ScheduleKey(id))||'null');if(!b||!b.data||Date.now()-Number(b.ts||0)>ROT714_SCHEDULE_TTL)return null;return b.data}catch(e){return null}}function rot714WriteScheduleCache(id,s){try{localStorage.setItem(rot714ScheduleKey(id),JSON.stringify({ts:Date.now(),data:s}))}catch(e){}}
 function rot714HydrateSchedule(j,id){const s=rot714ReadScheduleCache(id);if(s&&s.valid)j.executionSuggestion=s;return j}function rot714ApplySchedule(s){if(!s||!s.valid||String(selectedId)==='')return;const row=document.querySelector('#segments .segment-row');if(!row||row.dataset.userEdited==='1')return;const a=row.querySelector('.seg-start'),b=row.querySelector('.seg-end'),t=row.querySelector('.seg-turno');if(a)a.value=String(s.inicio||'').slice(0,16);if(b)b.value=String(s.fin||'').slice(0,16);if(t)t.value=String(s.turnoLabel||s.turno||'');calcSegments();rotApplyTimeMax()}
@@ -262,14 +269,20 @@ rot7DetailStorageKey=function(id){return 'ARMA_ROT_R31_DETAIL_'+(rot7SessionUser
 rot714ScheduleKey=function(id){return 'ARMA_ROT_R31_SCHEDULE_'+(rot7SessionUser()||'USR')+'_'+String(actingIdPersona||'SELF')+'_'+String(id||'')};
 function rot717Row(id){return rot7Rows.find(function(x){return String(x.ID_OT)===String(id)})||null}
 async function rot717ScheduleReady(id,row){let s=(row&&row.executionSuggestion&&row.executionSuggestion.valid)?row.executionSuggestion:rot714ReadScheduleCache(id);if(s&&s.valid){rot714WriteScheduleCache(id,s);return s}try{const j=await rot712Read('techOTSchedule',{idOT:id},8000);s=j&&j.executionSuggestion;if(s&&s.valid){rot714WriteScheduleCache(id,s);return s}}catch(e){console.warn('ARMA horario sugerido no disponible',e)}return null}
-rot714DefaultSegment=function(){const sug=(selected&&selected.executionSuggestion)||{},o=(selected&&selected.ot)||{};if(sug&&sug.valid&&sug.inicio&&sug.fin)return{inicio:String(sug.inicio).slice(0,16),fin:String(sug.fin).slice(0,16),turno:String(sug.turnoLabel||sug.turno||''),observacion:''};const persisted=o.FECHA_HORA_INICIO_EJECUCION?String(o.FECHA_HORA_INICIO_EJECUCION).slice(0,16):'';return{inicio:persisted,fin:persisted?rot715AddMinutes(persisted,rot715PlannedMinutes()):'',turno:'',observacion:''}};
+rot714DefaultSegment=function(){
+ const o=(selected&&selected.ot)||{},sug=(selected&&selected.executionSuggestion)||{};
+ const a=String(o.FECHA_HORA_INICIO_EJECUCION||''),b=String(o.FECHA_HORA_FIN_EJECUCION||'');
+ if(a||b){const inicio=Number.isFinite(rot120Time(a))?a:'',fin=Number.isFinite(rot120Time(b))?b:'';const proposed=!b&&inicio?rot715AddMinutes(inicio,rot715PlannedMinutes()):'';return {inicio,fin:fin||(Number.isFinite(rot120Time(proposed))&&rot120Time(proposed)<=Date.now()?proposed:''),turno:'',observacion:''};}
+ if(rot120ValidSuggestion(sug,o))return {inicio:sug.inicio,fin:sug.fin,turno:String(sug.turnoLabel||sug.turno||''),observacion:''};
+ return {inicio:'',fin:'',turno:'',observacion:''};
+};
 segmentSeed=function(){const existing=(selected&&Array.isArray(selected.executionSegments))?selected.executionSegments:[];if(existing.length)return existing.map(function(x){return{inicio:String(x.inicio||'').slice(0,16),fin:String(x.fin||'').slice(0,16),turno:x.turno||'',observacion:x.observacion||''}});return[rot714DefaultSegment()]};
 // R109A: una sola respuesta autorizada puede construir el formulario.
 let rot109Epoch=0,rot109Displayed=null;
 function rot109Context(){return {epoch:rot109Epoch,token:token(),person:String(actingIdPersona||''),id:String(selectedId||'')};}
 function rot109Current(c){return c.epoch===rot109Epoch&&c.token===token()&&c.person===String(actingIdPersona||'')&&c.id===String(selectedId||'');}
 openOT=async function(id){
- if(rot7TransitionBusy)return false;
+ if(rot7TransitionBusy||rot120BootBusy||!rot120Scope||rot120Scope.token!==token()||rot120Scope.acting!==String(actingIdPersona||''))return false;
  if(String(id)===String(selectedId)&&byId('armaR092Card'))return false;
  if(String(id)===String(selectedId)&&selected&&byId('execReport')&&rot109Displayed&&rot109Current(rot109Displayed))return true;
  rot109Epoch++;selectedId=String(id);selected=null;const ctx=rot109Context();
@@ -279,33 +292,32 @@ openOT=async function(id){
   const fresh=await rot714ReadDetail(id);
   if(!rot109Current(ctx))return false;
   if(!fresh||!fresh.ok||!fresh.ot||String(fresh.ot.ID_OT)!==String(id))throw Error('DETALLE_OT_NO_CONFORME');
-  if(fresh.editable&&!(fresh.executionSuggestion&&fresh.executionSuggestion.valid)&&!(Array.isArray(fresh.executionSegments)&&fresh.executionSegments.length)){
-   const r=await rot712Read('techOTSchedule',{idOT:id},8000).catch(e=>{console.warn('ARMA horario sugerido',e);return null});
-   if(!rot109Current(ctx))return false;
-   if(r&&String(r.idOT)===String(id)&&r.executionSuggestion&&r.executionSuggestion.valid)fresh.executionSuggestion=r.executionSuggestion;
-  }
+  if(rot120Scope.person&&String(fresh.technician&&fresh.technician.idPersona||'')!==rot120Scope.person)throw Error('PERSONA_DETALLE_NO_CONFORME');
+  await rot120ResolveSchedule(fresh,ctx);
   if(!rot109Current(ctx))return false;
-  rot712ApplyGenerations(fresh,true);cacheDetail(id,fresh);rot7WriteDetail(id,fresh);renderDetail(fresh);rot109Displayed=ctx;return true;
+  rot712ApplyGenerations(fresh,true);cacheDetail(id,fresh);rot7WriteDetail(id,fresh);renderDetail(fresh);rot120ScheduleNotice(fresh);rot109Displayed=ctx;return true;
  }catch(e){if(rot109Current(ctx)){selected=null;byId('detail').textContent='NO FUE POSIBLE ABRIR LA OT. SELECCIONE NUEVAMENTE.';msg(e.message,'NO FUE POSIBLE ABRIR OT')}return false;}
 };
 loadList=async function(p=1){
- if(rot7TransitionBusy)return;
+ if(rot7TransitionBusy||rot120BootBusy)return;
+ if(!rot120Scope||rot120Scope.token!==token()||rot120Scope.acting!==String(actingIdPersona||''))return reloadPerson();
  const state=byId('stateFilter').value,q=byId('search').value;
  if(!selected&&byId('execReport'))byId('detail').textContent='SELECCIONE UNA OT DE SU BANDEJA.';
  const listSeq=++rot109ListSeq,scope=String(actingIdPersona||''),auth=token();
  rot109Interacted=true;
- const old=byId('pageText').textContent;byId('pageText').textContent='ACTUALIZANDO...';
- const current=()=>listSeq===rot109ListSeq&&scope===String(actingIdPersona||'')&&auth===token()&&state===byId('stateFilter').value&&q===byId('search').value;
- try{const j=await rot712Read('techOTList',{filters:{state:state,q:q,page:p,pageSize:30}},12000);
- if(!current())return;rot712ApplyGenerations(j,true);paintList(j);
+ byId('pageText').textContent='ACTUALIZANDO...';
+ const current=()=>listSeq===rot109ListSeq&&scope===String(actingIdPersona||'')&&auth===token()&&state===byId('stateFilter').value&&q===byId('search').value&&!rot7TransitionBusy;
+ const filters={state:state,q:q,page:p,pageSize:30};
+ try{const j=await rot120ReadList('techOTList',filters,current,12000);
+ if(!j||!current())return;rot712ApplyGenerations(j,true);paintList(j);rot120RememberList(j);rot120EmptyNotice(j,filters);
  if(state==='OTE'&&!q&&p===1&&boot){boot.counts=j.counts||boot.counts;boot.list=j.list;boot.otGeneration=j.otGeneration||boot.otGeneration;boot.detailGeneration=j.detailGeneration||boot.detailGeneration;rot7WriteBoot(boot)}
- }catch(e){if(current()){byId('pageText').textContent=old;msg(e.message,'NO FUE POSIBLE CONSULTAR OT')}}
+ }catch(e){if(current()){rot120ListSnapshot=null;byId('pageText').textContent='CONSULTA NO CONFIRMADA';msg(e.message,'NO FUE POSIBLE CONSULTAR OT')}}
 };
 let rot109ListSeq=0,rot109Interacted=false;
 reloadPerson=async function(){
  rot109Epoch++;rot109ListSeq++;rot109Interacted=true;rot712GenerationVerified=false;rot712DetailGeneration='';selected=null;selectedId='';clearDetailCache();
  const ctx=rot109Context();byId('detail').textContent='SELECCIONE UNA OT DE SU BANDEJA.';byId('otList').textContent='CARGANDO OT ASIGNADAS...';
- try{const j=await rot712Read('techOTBootstrap',{filters:{state:'OTE',page:1,pageSize:30}},15000);if(rot109Current(ctx))rot7ApplyBoot(j,'BACKEND')}catch(e){if(rot109Current(ctx))msg(e.message,'NO FUE POSIBLE CAMBIAR PERSONA')}
+ await rot120Bootstrap();
 };
 rot712ValidateCachedBoot=async function(box){
  if(rot109Epoch!==0||rot109Interacted||selectedId||rot7TransitionBusy)return;
@@ -317,6 +329,132 @@ rot712ValidateCachedBoot=async function(box){
  if(idle()&&fresh&&fresh.ok)rot7ApplyBoot(fresh,'BACKEND');
  }catch(e){console.warn('ARMA Reportar OT background validation',e)}
 };
+// R120 ROT: recuperacion de lecturas y sugerencias, solo en esta pagina.
+const ROT120_SUGGESTION_TTL=60000;
+let rot120Scope=null,rot120ListSnapshot=null,rot120BootBusy=false,rot120BootSeq=0;
+function rot120Transient(e){
+ const m=String(e&&e.message||e||'').trim();
+ return /^(BACKEND_TARDO_MAS_DE_\d+_SEGUNDOS|HTTP_(429|500|502|503|504)|RESPUESTA_NO_JSON_(429|500|502|503|504)|RESPUESTA_BANDEJA_NO_CONFORME|Failed to fetch|NetworkError when attempting to fetch resource\.?|Load failed|Network request failed|SISTEMA_OCUPADO_REINTENTE(?:_CONSULTAR_OT)?)$/i.test(m);
+}
+function rot120Denied(e){return /SESION|SESSION|TOKEN|PERMISO|NO_AUTORIZ|NO_ASIGNADA|HTTP_(401|403)/i.test(String(e&&e.message||e||''))}
+function rot120ListValid(j){return !!(j&&j.ok===true&&j.list&&Array.isArray(j.list.rows)&&j.counts&&typeof j.counts==='object'&&Number.isFinite(Number(j.list.total))&&Number(j.list.total)>=0);}
+function rot120Empty(j,f){return !j.list.rows.some(o=>o&&o.ID_OT&&(!f.state||f.state==='ALL'||String(o.ESTADO_OT||'').toUpperCase()===String(f.state).toUpperCase()));}
+function rot120Inconsistent(j,f){
+ if(!rot120Empty(j,f))return false;
+ return Number(j.list.total)>0||(!String(f.q||'').trim()&&Number(j.counts[f.state]||0)>0);
+}
+async function rot120ReadList(action,filters,current,timeout){
+ if(!['techOTBootstrap','techOTList'].includes(action))throw Error('R120_SOLO_LECTURA');
+ for(let i=0;i<2;i++){
+  if(!current())return null;
+  let j;
+  try{
+   j=await rot712Read(action,{filters:Object.assign({},filters)},i?Math.max(timeout,20000):timeout);
+   if(!current())return null;
+   if(!rot120ListValid(j)||j.list.rows.some(o=>!o||!o.ID_OT||(filters.state&&String(o.ESTADO_OT||'').toUpperCase()!==String(filters.state).toUpperCase()))||Number(j.list.total)<j.list.rows.length||(action==='techOTBootstrap'&&(!j.session||!j.technician||!Array.isArray(j.states))))throw Error('RESPUESTA_BANDEJA_NO_CONFORME');
+   if(!rot120Empty(j,filters)||i===1)return j;
+  }catch(e){if(!current())return null;if(i===1||rot120Denied(e)||!rot120Transient(e))throw e;}
+  byId('pageText').textContent='VERIFICANDO BANDEJA (2/2)...';
+  await new Promise(r=>setTimeout(r,650));
+ }
+ return null;
+}
+function rot120RememberList(j){
+ rot120ListSnapshot=null;
+ if(!rot120Scope||rot120Scope.token!==token()||rot120Scope.acting!==String(actingIdPersona||'')||!j.detailGeneration)return;
+ rot120ListSnapshot={at:Date.now(),token:token(),acting:String(actingIdPersona||''),person:rot120Scope.person,gen:String(j.detailGeneration),rows:(j.list.rows||[]).slice()};
+}
+function rot120EmptyNotice(j,f){
+ if(!rot120Empty(j,f))return;
+ if(rot120Inconsistent(j,f)){
+  byId('otList').innerHTML='<div class="alert">BANDEJA INCONSISTENTE TRAS DOS CONSULTAS. EXISTEN OT SEGUN LOS CONTADORES. PULSE BUSCAR PARA VERIFICAR NUEVAMENTE.</div>';
+  byId('pageText').textContent='PENDIENTE DE VERIFICACION';
+ }else byId('pageText').textContent+=' // VERIFICADO 2/2';
+}
+function rot120BootError(e){
+ byId('otList').innerHTML='<div class="alert">NO SE PUDO VERIFICAR LA BANDEJA.</div><button type="button" id="rot120Retry" class="btn">REINTENTAR CONSULTA</button>';
+ byId('pageText').textContent='CONSULTA NO CONFIRMADA';
+ const b=byId('rot120Retry');if(b)b.onclick=()=>reloadPerson();
+ msg(String(e&&e.message||e),'NO FUE POSIBLE CONSULTAR BANDEJA');
+}
+async function rot120Bootstrap(){
+ const seq=++rot120BootSeq,ctx=rot109Context(),listSeq=++rot109ListSeq;
+ rot120BootBusy=true;rot120Scope=null;rot120ListSnapshot=null;boot=null;rot7Rows=[];rot78Total=0;
+ const current=()=>seq===rot120BootSeq&&listSeq===rot109ListSeq&&rot109Current(ctx);
+ const filters={state:'OTE',page:1,pageSize:30};
+ const controls=['stateFilter','search','actingPerson'].map(byId).filter(Boolean);
+ controls.forEach(e=>e.disabled=true);byId('prev').disabled=true;byId('next').disabled=true;
+ byId('otList').innerHTML='<div class="empty">CARGANDO OT ASIGNADAS...</div>';byId('pageText').textContent='CARGANDO...';metrics({});
+ try{
+  const j=await rot120ReadList('techOTBootstrap',filters,current,15000);
+  if(!j||!current())return;
+  const person=String(j.technician.idPersona||'');
+  if(ctx.person&&(person!==ctx.person||!j.adminCanSelectPerson||!Array.isArray(j.personnel)||!j.personnel.some(p=>String(p.idPersona)===ctx.person)))throw Error('PERSONA_RESPUESTA_NO_CONFORME');
+  rot7ApplyBoot(j,'BACKEND');
+  // El selector administrativo puede elegir una persona distinta de SELF.
+  if(actingIdPersona&&String(actingIdPersona)!==person){
+   if(ctx.person)throw Error('PERSONA_SELECTOR_NO_CONFORME');
+   selected=null;selectedId='';rot109Epoch++;return await rot120Bootstrap();
+  }
+  rot120Scope={token:token(),acting:String(actingIdPersona||''),person:person};
+  rot120RememberList(j);rot120EmptyNotice(j,filters);
+ }catch(e){if(current()){rot120Scope=null;rot120ListSnapshot=null;rot120BootError(e)}}
+ finally{if(seq===rot120BootSeq){rot120BootBusy=false;controls.forEach(e=>e.disabled=false)}}
+}
+function rot120DateKey(v){
+ const s=String(v||'').trim();let m=/^(\d{4})-(\d{2})-(\d{2})(?:$|T| )/.exec(s);if(m)return m[1]+'-'+m[2]+'-'+m[3];
+ m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):'';
+}
+function rot120Time(v){
+ const s=String(v||'');if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s))return NaN;
+ const utc=Date.parse(s+'Z');if(!Number.isFinite(utc)||new Date(utc).toISOString().slice(0,16)!==s)return NaN;
+ return Date.parse(s+'-05:00');
+}
+function rot120ValidSuggestion(s,o){
+ if(!s||s.valid!==true||!o)return false;
+ const date=rot120DateKey(o.FECHA_PROGRAMADA),dur=Math.round(Number(o.DURACION_ESTIMADA_MIN||0)),a=rot120Time(s.inicio),b=rot120Time(s.fin);
+ return !!date&&String(s.dateKey||'')===date&&dur>0&&dur<=720&&Number(s.durationMin)===dur&&Number.isFinite(a)&&Number.isFinite(b)&&b<=Date.now()&&b-a===dur*60000;
+}
+function rot120ListSuggestion(fresh,ctx){
+ const x=rot120ListSnapshot,p=String(fresh.technician&&fresh.technician.idPersona||''),g=String(fresh.detailGeneration||'');
+ if(!x||!p||!g||Date.now()-x.at<0||Date.now()-x.at>ROT120_SUGGESTION_TTL||x.token!==ctx.token||x.acting!==ctx.person||x.person!==p||x.gen!==g||!fresh.assignment||fresh.assignment.currentUserActive!==true)return null;
+ const row=x.rows.find(o=>String(o.ID_OT)===ctx.id&&String(o.ESTADO_OT)==='OTE');
+ return row&&rot120ValidSuggestion(row.executionSuggestion,fresh.ot)?row.executionSuggestion:null;
+}
+async function rot120ResolveSchedule(fresh,ctx){
+ const o=fresh.ot;
+ if(!fresh.editable||Array.isArray(fresh.executionSegments)&&fresh.executionSegments.length)return;
+ if(o.FECHA_HORA_INICIO_EJECUCION||o.FECHA_HORA_FIN_EJECUCION){if(!o.FECHA_HORA_INICIO_EJECUCION||!o.FECHA_HORA_FIN_EJECUCION)fresh.rot120ScheduleReason='EJECUCION_PARCIAL';return;}
+ if(rot120ValidSuggestion(fresh.executionSuggestion,o)){fresh.rot120ScheduleSource='DETALLE';return;}
+ // Una negativa explicita del detalle prevalece sobre una sugerencia anterior.
+ if(fresh.executionSuggestion&&fresh.executionSuggestion.valid===false&&fresh.executionSuggestion.reason){fresh.rot120ScheduleReason=fresh.executionSuggestion.reason;return;}
+ const suggestion=rot120ListSuggestion(fresh,ctx);
+ if(suggestion){fresh.executionSuggestion=suggestion;fresh.rot120ScheduleSource='BANDEJA_RECIENTE';return;}
+ fresh.executionSuggestion=null;
+ for(let i=0;i<2;i++){
+  if(!rot109Current(ctx))return;
+  try{
+   const r=await rot712Read('techOTSchedule',{idOT:ctx.id},i?12000:8000);
+   if(!rot109Current(ctx))return;
+   if(!r||r.ok!==true||String(r.idOT)!==ctx.id)throw Error('HORARIO_OT_NO_CONFORME');
+   const s=r.executionSuggestion;
+   if(rot120ValidSuggestion(s,o)){fresh.executionSuggestion=s;fresh.rot120ScheduleSource='CONSULTA_HORARIO';return;}
+   fresh.rot120ScheduleReason=s&&s.valid===false&&s.reason||'HORARIO_NO_CONFORME';return;
+  }catch(e){
+   if(!rot109Current(ctx))return;if(rot120Denied(e))throw e;
+   if(i===1||!rot120Transient(e)){fresh.rot120ScheduleReason='HORARIO_NO_DISPONIBLE';return;}
+   await new Promise(r=>setTimeout(r,650));
+  }
+ }
+}
+function rot120ScheduleNotice(j){
+ if(!j.editable||!j.rot120ScheduleReason&&!j.rot120ScheduleSource)return;
+ const host=byId('segments');if(!host||!host.parentElement)return;
+ const info=document.createElement('div');info.className='alert';info.setAttribute('role','status');
+ const reasons={FECHA_PROGRAMADA_NO_VALIDA:'FECHA PROGRAMADA INVALIDA',FECHA_PROGRAMADA_NO_PARSEABLE:'FECHA PROGRAMADA INVALIDA',DURACION_NO_VALIDA:'DURACION ESTIMADA INVALIDA',TURNO_SIN_HORARIO:'TURNO SIN HORARIO CONFIGURADO',SUGERENCIA_EN_FUTURO:'EL HORARIO SUGERIDO TODAVIA NO HA FINALIZADO',HORARIO_NO_CONFORME:'HORARIO NO COINCIDE CON LOS DATOS DE LA OT',HORARIO_NO_DISPONIBLE:'NO FUE POSIBLE CONSULTAR EL HORARIO',EJECUCION_PARCIAL:'EXISTE UN REGISTRO PARCIAL DE EJECUCION; VERIFIQUE INICIO Y FIN'};
+ info.textContent=j.rot120ScheduleSource?'HORARIO SUGERIDO. VERIFIQUE Y AJUSTE SEGUN LA EJECUCION REAL.':(reasons[j.rot120ScheduleReason]||'HORARIO AUTOMATICO NO DISPONIBLE')+'. REGISTRE LAS HORAS REALES.';
+ if(j.rot120ScheduleSource)info.classList.add('good');host.parentElement.insertBefore(info,host);
+}
 document.addEventListener('DOMContentLoaded',rot712Init);
 </script>
 <script id="arma-rot-r116-pdf">
