@@ -141,7 +141,8 @@ td{border-bottom:1px solid var(--line);border-right:1px solid #eef2f7;padding:8p
       </div>
       <div id="ordenTurnosPanel" class="order-panel hidden" aria-label="ORDENAR PERSONAS EN LA MATRIZ">
         <div><div class="order-title">ORDEN DE COLUMNAS · ADMINISTRACION</div><div class="order-hint">MUEVA PERSONAS CON LAS FLECHAS O ARRASTRE SU ENCABEZADO. SOLO CAMBIA LA VISTA; NO MUEVE COLUMNAS EN GOOGLE SHEETS.</div></div>
-        <div class="order-actions"><span id="ordenTurnosState" class="order-state">ORDEN ORIGINAL</span><button id="btnGuardarOrden" type="button" class="btn green" onclick="guardarOrdenTurnos()" disabled>GUARDAR ORDEN</button><button id="btnDeshacerOrden" type="button" class="btn gray" onclick="deshacerOrdenTurnos()" disabled>DESHACER ORDEN</button></div>
+        <div class="order-actions"><span id="ordenTurnosState" class="order-state">ORDEN ORIGINAL</span><button id="btnGuardarOrden" type="button" class="btn green" onclick="guardarOrdenTurnos()" disabled>GUARDAR ORDEN</button><button id="btnDeshacerOrden" type="button" class="btn gray" onclick="deshacerOrdenTurnos()" disabled>DESHACER ORDEN</button>
+<button id="btnRecargarOrden" type="button" class="btn gray" onclick="recargarOrdenTurnos()">RECARGAR ORDEN</button></div>
       </div>
       <div class="pending-toolbar"><strong id="pendingCount">0 CAMBIOS PENDIENTES</strong><div class="pending-actions"><button class="btn green" id="btnCommitTurnos" type="button" data-perm="BTN_TURNOS_GRABAR_PROGRAMACION" data-arma-access="BTN_TURNOS_GRABAR_PROGRAMACION" onclick="guardarProgramacion()" disabled>GRABAR PROGRAMACION</button><button class="btn gray" id="btnDiscardTurnos" type="button" data-perm="BTN_TURNOS_DESCARTAR_CAMBIOS" data-arma-access="BTN_TURNOS_DESCARTAR_CAMBIOS" onclick="descartarCambios()" disabled>DESCARTAR CAMBIOS</button></div></div>
       <div class="table-wrap"><table id="turnosTable"><thead id="turnosHead"><tr><th>FECHA</th><th>DIA</th></tr></thead><tbody id="turnosRows"><tr><td colspan="2">SIN DATOS CARGADOS</td></tr></tbody></table></div>
@@ -160,7 +161,7 @@ td{border-bottom:1px solid var(--line);border-right:1px solid #eef2f7;padding:8p
       <div id="novedadesList" class="novedad-list"><div class="novedad-card">SELECCIONE EL PERIODO Y PULSE CONSULTAR NOVEDADES.</div></div>
     </section>
   </section>
-  <footer class="footer"><div class="footer-card"><span>ARMA&trade;</span><span class="footer-sep">//</span><span>TURNOS</span><span class="footer-sep">//</span><span>ARMA DATA EN LINEA</span><span class="footer-sep">//</span><span>GENERADO: 2026-10-31 15:41:05</span></div></footer>
+  <footer class="footer"><div class="footer-card"><span>ARMA&trade;</span><span class="footer-sep">//</span><span>TURNOS</span><span class="footer-sep">//</span><span>ARMA DATA EN LINEA</span><span class="footer-sep">//</span><span>GENERADO: 2026-12-14 13:59:44</span></div></footer>
 </main>
 
 <div id="armaDialog" class="arma-dialog-back" role="dialog" aria-modal="true" aria-labelledby="armaDialogTitle" aria-describedby="armaDialogMessage">
@@ -262,7 +263,7 @@ td{border-bottom:1px solid var(--line);border-right:1px solid #eef2f7;padding:8p
 const ARMA_API_URL='https://script.google.com/macros/s/AKfycbyuMMeKzICtFnCnMA3xfmBj9hR1KHklRXytrod5Cj6FVOjjUBrem6bf7JW_Omd68X1FEQ/exec';
 let armaSession={user:'',nombre:'',nivel:'',permissions:{},token:''};
 let turnosData={columns:[],rows:[],turnos:[]};
-let ordenTurnosDirty=false,ordenTurnosSaving=false,ordenTurnosRevision="",ordenTurnosSchema="",ordenTurnosOriginalKeys=[],ordenTurnosDragKey="";
+let ordenTurnosDirty=false,ordenTurnosSaving=false,ordenTurnosRevision='',ordenTurnosSchema='',ordenTurnosCheckpoint='',ordenTurnosOriginalKeys=[],ordenTurnosDragKey='';
 function puedeOrdenarTurnos(){let n=String(armaSession.nivel||"").trim().toUpperCase();return n==="ADMIN"||n==="SUPER_ADMIN";}
 let editCtx=null;
 let pendingTurnoChanges={};
@@ -373,6 +374,7 @@ function colombiaHolidaySet(y){let s={};function add(d){s[toISO(d)]=true;}functi
 const holidayCache={};
 function isColombiaHolidayISO(iso){let d=parseISO(iso);let y=d.getFullYear();if(!holidayCache[y])holidayCache[y]=colombiaHolidaySet(y);return !!holidayCache[y][iso];}
 async function loadTurnos(){
+  if(ordenTurnosSaving)return;
   if(ordenTurnosDirty||countPending()>0){let aviso=(ordenTurnosDirty?'ORDEN DE PERSONAS SIN GUARDAR. ':'')+(countPending()>0?'CAMBIOS DE PROGRAMACION SIN GRABAR.':'')+' SI CONTINUA SE DESCARTARAN.';let ok=await armaConfirm(aviso,'CAMBIOS SIN GUARDAR','DESCARTAR Y CONTINUAR','VOLVER','WARNING');if(!ok)return;ordenTurnosDirty=false;pendingTurnoChanges={};updatePendingBar();actualizarOrdenTurnosUi();}
   novedadesSyncDesdeTurnos();
   let filters={FECHA_DESDE:document.getElementById('fechaDesde').value,FECHA_HASTA:document.getElementById('fechaHasta').value};
@@ -397,19 +399,63 @@ function turnoRoleLabel(tipo){let t=String(tipo||'').trim().toUpperCase();return
 function isSecurityColumn(columnOrKey){return turnoColumnType(columnOrKey)==='SEGURIDAD';}
 function isValidSecurityTurn(value){return SECURITY_TURN_OPTIONS.indexOf(String(value||'').trim().toUpperCase())>=0;}
 function renderSecurityTurnOptions(selected){let current=String(selected||'').trim().toUpperCase();let valid=isValidSecurityTurn(current);let opts='<option value="" disabled '+(valid?'':'selected')+'>SELECCIONE...</option>';SECURITY_TURN_OPTIONS.forEach(v=>{opts+='<option value="'+esc(v)+'" '+(v===current?'selected':'')+'>'+esc(v)+'</option>';});return opts;}
-function recibirOrdenTurnos(data){ordenTurnosRevision=String(data.ordenRevision||"");ordenTurnosSchema=String(data.ordenSchema||"");ordenTurnosOriginalKeys=(data.columns||[]).map(c=>c.key);ordenTurnosDirty=false;actualizarOrdenTurnosUi();}
-function actualizarOrdenTurnosUi(){let admin=puedeOrdenarTurnos(),p=document.getElementById("ordenTurnosPanel"),s=document.getElementById("ordenTurnosState"),g=document.getElementById("btnGuardarOrden"),d=document.getElementById("btnDeshacerOrden");if(p)p.classList.toggle("hidden",!admin);if(s){s.textContent=ordenTurnosDirty?"ORDEN SIN GUARDAR":"ORDEN GUARDADO / SIN CAMBIOS";s.className="order-state "+(ordenTurnosDirty?"dirty":"saved");}if(g)g.disabled=!admin||!ordenTurnosDirty||ordenTurnosSaving;if(d)d.disabled=!admin||!ordenTurnosDirty||ordenTurnosSaving;}
+function recibirOrdenTurnos(data){
+  ordenTurnosRevision=String(data.ordenRevision||'');ordenTurnosSchema=String(data.ordenSchema||'');
+  ordenTurnosCheckpoint=String(data.ordenCheckpoint||'');ordenTurnosOriginalKeys=(data.columns||[]).map(c=>c.key);
+  ordenTurnosDirty=false;actualizarOrdenTurnosUi();
+}
+function actualizarOrdenTurnosUi(){
+  let admin=puedeOrdenarTurnos(),p=document.getElementById('ordenTurnosPanel'),s=document.getElementById('ordenTurnosState');
+  let g=document.getElementById('btnGuardarOrden'),d=document.getElementById('btnDeshacerOrden'),r=document.getElementById('btnRecargarOrden');
+  if(p)p.classList.toggle('hidden',!admin);
+  if(s){s.textContent=ordenTurnosSaving?'PROCESANDO ORDEN...':!ordenTurnosCheckpoint?'RECARGAR ORDEN PARA EDITAR':ordenTurnosDirty?'ORDEN SIN GUARDAR':'ORDEN GUARDADO / SIN CAMBIOS';
+    s.className='order-state '+((ordenTurnosDirty||!ordenTurnosCheckpoint)?'dirty':'saved');}
+  if(g)g.disabled=!admin||!ordenTurnosDirty||ordenTurnosSaving||!ordenTurnosCheckpoint;
+  if(d)d.disabled=!admin||!ordenTurnosDirty||ordenTurnosSaving;
+  if(r)r.disabled=!admin||ordenTurnosSaving;
+  document.querySelectorAll('#turnosHead .col-order-btn').forEach(x=>x.disabled=ordenTurnosSaving||!ordenTurnosCheckpoint);
+  document.querySelectorAll('#turnosHead th[data-orden-key]').forEach(x=>x.draggable=admin&&!ordenTurnosSaving&&!!ordenTurnosCheckpoint);
+}
 function marcarOrdenTurnos(){ordenTurnosDirty=(turnosData.columns||[]).some((c,i)=>c.key!==ordenTurnosOriginalKeys[i]);actualizarOrdenTurnosUi();renderTurnos(turnosData);}
-function moverColumnaTurno(key,delta){if(!puedeOrdenarTurnos()||ordenTurnosSaving)return;let a=turnosData.columns||[],i=a.findIndex(c=>c.key===key),j=i+delta;if(i<0||j<0||j>=a.length)return;let t=a[i];a[i]=a[j];a[j]=t;marcarOrdenTurnos();}
-function arrastrarColumnaTurno(key,target){if(!puedeOrdenarTurnos()||ordenTurnosSaving||!key||!target||key===target)return;let a=turnosData.columns||[],i=a.findIndex(c=>c.key===key),j=a.findIndex(c=>c.key===target);if(i<0||j<0)return;let obj=a.splice(i,1)[0];j=a.findIndex(c=>c.key===target);a.splice(j,0,obj);marcarOrdenTurnos();}
+function moverColumnaTurno(key,delta){if(!puedeOrdenarTurnos()||ordenTurnosSaving||!ordenTurnosCheckpoint)return;let a=turnosData.columns||[],i=a.findIndex(c=>c.key===key),j=i+delta;if(i<0||j<0||j>=a.length)return;let t=a[i];a[i]=a[j];a[j]=t;marcarOrdenTurnos();}
+function arrastrarColumnaTurno(key,target){if(!puedeOrdenarTurnos()||ordenTurnosSaving||!ordenTurnosCheckpoint||!key||!target||key===target)return;
+  let a=turnosData.columns||[],i=a.findIndex(c=>c.key===key),j=a.findIndex(c=>c.key===target);if(i<0||j<0)return;
+  let obj=a.splice(i,1)[0];a.splice(j,0,obj);marcarOrdenTurnos();
+}
 function conectarArrastreTurnos(){if(!puedeOrdenarTurnos())return;document.querySelectorAll("#turnosHead th[data-orden-key]").forEach(th=>{th.draggable=true;th.addEventListener("dragstart",e=>{ordenTurnosDragKey=th.dataset.ordenKey;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",ordenTurnosDragKey);});th.addEventListener("dragover",e=>{e.preventDefault();th.classList.add("order-over");});th.addEventListener("dragleave",()=>th.classList.remove("order-over"));th.addEventListener("drop",e=>{e.preventDefault();th.classList.remove("order-over");arrastrarColumnaTurno(ordenTurnosDragKey,th.dataset.ordenKey);ordenTurnosDragKey="";});th.addEventListener("dragend",()=>{ordenTurnosDragKey="";document.querySelectorAll("#turnosHead .order-over").forEach(n=>n.classList.remove("order-over"));});});}
 function deshacerOrdenTurnos(){if(!puedeOrdenarTurnos()||ordenTurnosSaving||!ordenTurnosDirty)return;let rank={};ordenTurnosOriginalKeys.forEach((k,i)=>rank[k]=i);turnosData.columns.sort((a,b)=>(rank[a.key]??9999)-(rank[b.key]??9999));marcarOrdenTurnos();}
-async function guardarOrdenTurnos(){if(!puedeOrdenarTurnos()){await armaAlert("SOLO ADMIN Y SUPER_ADMIN PUEDEN ORDENAR COLUMNAS.","ACCESO NO AUTORIZADO","DANGER");return;}if(!ordenTurnosDirty)return;
-  let ok=await armaConfirm("SE GUARDARA EL ORDEN VISUAL PARA TODOS LOS USUARIOS. LOS TURNOS Y LAS COLUMNAS FISICAS EN SHEETS NO SE MODIFICAN.","GUARDAR ORDEN DE PERSONAS","GUARDAR","CANCELAR","WARNING");if(!ok)return;
-  ordenTurnosSaving=true;actualizarOrdenTurnosUi();try{let keys=(turnosData.columns||[]).map(c=>c.key);let r=await api("saveTurnosColumnOrderR072",{keys:keys,expectedRevision:ordenTurnosRevision,expectedSchema:ordenTurnosSchema},"GUARDANDO ORDEN DE PERSONAS...");
-  if(!r.ok){ordenTurnosSaving=false;actualizarOrdenTurnosUi();await armaAlert((r.error||"ERROR AL GUARDAR")+". "+(r.detail||"VERIFIQUE SI OTRA PERSONA CAMBIO EL ORDEN Y RECARGUE TURNOS."),"ORDEN NO GUARDADO","WARNING");return;}
-  ordenTurnosRevision=String(r.ordenRevision||"");ordenTurnosOriginalKeys=keys.slice();ordenTurnosDirty=false;ordenTurnosSaving=false;actualizarOrdenTurnosUi();setStatus("turnosStatus","ORDEN DE PERSONAS GUARDADO // TURNOS INTACTOS");
-  }catch(e){ordenTurnosSaving=false;actualizarOrdenTurnosUi();await armaAlert("NO SE GUARDO EL ORDEN: "+(e&&e.message||e),"ERROR DE CONEXION","DANGER");}}
+async function recargarOrdenTurnos(){
+  if(!puedeOrdenarTurnos()||ordenTurnosSaving)return;
+  if(countPending()>0){await armaAlert('HAY TURNOS SIN GRABAR. CONSERVE O RESUELVA ESOS CAMBIOS ANTES DE RECARGAR.','PROGRAMACION PENDIENTE','WARNING');return;}
+  ordenTurnosSaving=true;actualizarOrdenTurnosUi();
+  try{
+    if(ordenTurnosDirty&&!await armaConfirm('SE DESCARTARA SOLO EL ORDEN VISUAL LOCAL. SE CARGARA EL ORDEN VIGENTE.','RECARGAR ORDEN','RECARGAR','CANCELAR','WARNING'))return;
+    let filters={FECHA_DESDE:turnosData.desde||document.getElementById('fechaDesde').value,FECHA_HASTA:turnosData.hasta||document.getElementById('fechaHasta').value};
+    let data=await api('listTurnosMatrix',{filters:filters},'RECARGANDO ORDEN VIGENTE...');
+    if(!data.ok||!data.ordenCheckpoint)throw Error((data.ordenVista||{}).diagnosticoR0722||data.error||'CHECKPOINT NO DISPONIBLE');
+    if(countPending()>0)throw Error('EXISTEN CAMBIOS DE PROGRAMACION. NO SE REEMPLAZO LA VISTA.');
+    turnosData=data;recibirOrdenTurnos(data);renderTurnos(data);setStatus('turnosStatus','ORDEN VIGENTE RECARGADO.');
+  }catch(e){await armaAlert('NO SE REEMPLAZO LA VISTA. '+String(e.message||e),'RECARGA NO CONFIRMADA','WARNING');}
+  finally{ordenTurnosSaving=false;actualizarOrdenTurnosUi();}
+}
+async function guardarOrdenTurnos(){
+  if(!puedeOrdenarTurnos()){await armaAlert('SOLO ADMIN Y SUPER_ADMIN PUEDEN ORDENAR COLUMNAS.','ACCESO NO AUTORIZADO','DANGER');return;}
+  if(!ordenTurnosDirty||ordenTurnosSaving||!ordenTurnosCheckpoint)return;
+  ordenTurnosSaving=true;actualizarOrdenTurnosUi();
+  try{
+    let ok=await armaConfirm('SE GUARDARA EL ORDEN VISUAL PARA TODOS LOS USUARIOS. LOS TURNOS FISICOS NO SE MODIFICAN.','GUARDAR ORDEN DE PERSONAS','GUARDAR','CANCELAR','WARNING');if(!ok)return;
+    let keys=(turnosData.columns||[]).map(c=>c.key);
+    let r=await api('saveTurnosColumnOrderR072',{keys,expectedRevision:ordenTurnosRevision,expectedSchema:ordenTurnosSchema,ordenCheckpoint:ordenTurnosCheckpoint},'GUARDANDO ORDEN DE PERSONAS...');
+    if(!r.ok){ordenTurnosCheckpoint='';actualizarOrdenTurnosUi();
+      let detail=String(r.detail||r.error||'ERROR');
+      await armaAlert('NO SE CONFIRMO EL GUARDADO. SU ORDEN LOCAL SE CONSERVA. USE RECARGAR ORDEN, REVISE LA VISTA VIGENTE Y VUELVA A ORDENAR. '+detail,'REVISAR ORDEN','WARNING');return;}
+    if(typeof r.ordenRevision!=='string'||r.total!==keys.length||r.modificoTurnosFisicos!==false)throw Error('RESPUESTA NO VERIFICABLE');
+    ordenTurnosRevision=r.ordenRevision;ordenTurnosSchema=String(r.ordenSchema||ordenTurnosSchema);ordenTurnosCheckpoint=String(r.ordenCheckpoint||'');
+    ordenTurnosOriginalKeys=keys.slice();ordenTurnosDirty=false;setStatus('turnosStatus','ORDEN DE PERSONAS GUARDADO // TURNOS INTACTOS');
+    if(!ordenTurnosCheckpoint)await armaAlert('ORDEN GUARDADO. RECARGUE EL ORDEN ANTES DE VOLVER A EDITAR.','ORDEN GUARDADO','SUCCESS');
+  }catch(e){ordenTurnosCheckpoint='';await armaAlert('RESULTADO NO CONFIRMADO. NO REPITA EL GUARDADO SIN RECARGAR Y VERIFICAR EL ORDEN VIGENTE. '+String(e.message||e),'VERIFICAR ORDEN','WARNING');}
+  finally{ordenTurnosSaving=false;actualizarOrdenTurnosUi();}
+}
 function renderTurnos(data){
   let cols=data.columns||[];
   let rows=data.rows||[];
@@ -420,7 +466,7 @@ function renderTurnos(data){
   }).join("")+"</tr>";
   document.getElementById('turnosHead').innerHTML=head;
   document.querySelectorAll("#turnosHead .col-order-btn").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();let th=b.closest("th[data-orden-key]");if(th)moverColumnaTurno(th.dataset.ordenKey,Number(b.dataset.dir));}));
-  conectarArrastreTurnos();
+  conectarArrastreTurnos();actualizarOrdenTurnosUi();
   if(rows.length===0){document.getElementById('turnosRows').innerHTML='<tr><td colspan="'+(cols.length+2)+'">SIN TURNOS PARA EL RANGO O PERMISOS ACTUALES</td></tr>';renderPersonOptions();updatePendingBar();updatePlannerOptions();return;}
   let body=rows.map(function(r){let hol=isColombiaHolidayISO(r.fecha);let rowCls=(r.today?'today-row ':'')+(hol?'holiday-row':'');let dia=esc(r.dia)+(hol?' <span class="holiday-badge">FESTIVO CO</span>':'');return '<tr class="'+rowCls+'"><td class="sticky-col"><strong>'+esc(r.fecha)+'</strong></td><td>'+dia+'</td>'+cols.map(function(c){return cellHtml(r,c,getOriginalTurnoValue(r,c),getDisplayTurnoValue(r,c));}).join('')+'</tr>';}).join('');
   document.getElementById('turnosRows').innerHTML=body;
@@ -483,6 +529,7 @@ function closeEdit(){document.getElementById('editModal').classList.remove('show
 function applyPendingChange(fecha,colKey,idPersona,nombre,original,nuevo,obs){let k=pendingKey(fecha,colKey),security=isSecurityColumn(colKey);original=String(original==null?'':original);nuevo=String(nuevo==null?'':nuevo).trim().toUpperCase();if(security&&!isValidSecurityTurn(nuevo)){armaAlert('VALOR DE SEGURIDAD NO VALIDO. USE: ALVARADO, DUARTE, PELAEZ, PROVISIONAL O NINGUNO.','VALOR NO PERMITIDO','WARNING');return false;}if(nuevo===original.toUpperCase()){delete pendingTurnoChanges[k];}else{pendingTurnoChanges[k]={FECHA:fecha,COLUMN_KEY:colKey,ID_PERSONA:idPersona,TURNO:nuevo,OBSERVACION:obs||'CAMBIO_HTML',NOMBRE:nombre,OLD_VALUE:original};}renderTurnos(turnosData);setStatus('turnosStatus',countPending()+' CAMBIO(S) PENDIENTES. REVISE LA PROGRAMACION Y PRESIONE GRABAR PROGRAMACION.');return true;}
 function saveEdit(){if(!editCtx)return;let nuevo=document.getElementById('editTurno').value;let obs=document.getElementById('editObs').value;let saved=applyPendingChange(editCtx.fecha,editCtx.columnKey,editCtx.idPersona,editCtx.nombre,editCtx.original,nuevo,obs||'CAMBIO_PUNTUAL');if(saved!==false)closeEdit();}
 async function guardarProgramacion(){
+  if(ordenTurnosSaving)return;
   let changes=Object.values(pendingTurnoChanges||{});
   if(changes.length===0){armaAlert('NO HAY CAMBIOS PENDIENTES.','SIN CAMBIOS','INFO');return;}
   let confirmar=await armaConfirm('SE GUARDARAN '+changes.length+' CAMBIO(S) EN ARMA_DATA / TURNOS.','GRABAR PROGRAMACION','GRABAR','CANCELAR','WARNING');if(!confirmar)return;
@@ -640,7 +687,7 @@ function goMainSmart(e){if(e)e.preventDefault();armaAskMainIsActive().then(activ
 const ARMA_V12_TURNOS_INFLIGHT=new Map();
 function armaV12TurnosKey(filters){const t=localStorage.getItem('ARMA_TOKEN')||'';return 'ARMA_V12_TURNOS_'+t.slice(-12)+'_'+String(filters.FECHA_DESDE||'')+'_'+String(filters.FECHA_HASTA||'');}
 function armaV12TurnosRead(filters){try{const x=JSON.parse(sessionStorage.getItem(armaV12TurnosKey(filters))||'null');if(!x||Date.now()-Number(x.ts||0)>180000)return null;return x.data||null;}catch(e){return null;}}
-function armaV12TurnosWrite(filters,data){try{sessionStorage.setItem(armaV12TurnosKey(filters),JSON.stringify({ts:Date.now(),data:data}));}catch(e){}}
+function armaV12TurnosWrite(filters,data){try{const view={...data,ordenCheckpoint:''};sessionStorage.setItem(armaV12TurnosKey(filters),JSON.stringify({ts:Date.now(),data:view}));}catch(e){}}
 async function api(action,payload,msg){
   payload=payload||{};payload.action=action;payload.token=armaSession.token||localStorage.getItem('ARMA_TOKEN')||'';
   const read=/^(listTurnosMatrix|getTurnosMatrix|listNovedadesTurnos|clockPreliqBootstrap|clockPreliqQnaList|clockPreliqDashboardData)$/.test(action);
@@ -657,8 +704,8 @@ async function api(action,payload,msg){
   if(read)ARMA_V12_TURNOS_INFLIGHT.set(key,job);
   try{return await job;}finally{if(read)ARMA_V12_TURNOS_INFLIGHT.delete(key);if(msg)hideArmaLoader();}
 }
-function armaV12ApplyTurnos(data,token){
-  setSessionData(data,token);turnosData=data;
+function armaV12ApplyTurnos(data,token,fresh=false){
+  setSessionData(data,token);turnosData=data;recibirOrdenTurnos(fresh?data:{...data,ordenCheckpoint:''});
   document.getElementById('loginWall').classList.add('hidden');document.getElementById('appArea').classList.remove('hidden');
   document.getElementById('btnNewTurno').classList.toggle('disabled',!hasPerm('BTN_TURNOS_CREAR_TURNO'));
   document.getElementById('btnNovedad').classList.toggle('disabled',!hasPerm('BTN_TURNOS_REPORTAR_NOVEDAD'));
@@ -677,7 +724,7 @@ async function validateSession(){
   try{
     const data=await api('listTurnosMatrix',{filters:filters},painted?'':'CARGANDO TURNOS...');
     if(!data.ok){if(!painted)showLoginWall();return;}
-    armaV12TurnosWrite(filters,data);armaV12ApplyTurnos(data,token);
+    armaV12TurnosWrite(filters,data);armaV12ApplyTurnos(data,token,true);
   }catch(e){if(!painted)showLoginWall();else setStatus('turnosStatus','DATOS EN CACHE // NO FUE POSIBLE ACTUALIZAR');}
 }
 document.addEventListener('DOMContentLoaded',validateSession);
