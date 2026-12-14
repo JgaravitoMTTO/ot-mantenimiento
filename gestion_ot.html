@@ -71,6 +71,7 @@
 
 
 
+
 <!-- ARMA-GOT-V0742-VISUAL-BEGIN -->
 <style id="arma-got-v0742-visual-safe">
 /* ==========================================================================
@@ -965,6 +966,10 @@ document.addEventListener('DOMContentLoaded',armaV0739StyleHero);
 if(document.readyState!=='loading')armaV0739StyleHero();
 })();
 </script>
+
+
+
+
 
 
 
@@ -2003,6 +2008,62 @@ if(typeof window.fetch==='function'){
     if(m)try{Promise.resolve(result).then(r=>{try{planFinish(t,m,null,r&&r.ok?'CABECERAS RECIBIDAS':'HTTP NO OK');}catch(_e){}},()=>{try{planFinish(t,m,null,'FALLO / ABORTO HTTP');}catch(_e){}});}catch(_e){}return result;};
 }
 
+})();
+(function(){
+'use strict';
+if(window.ARMA_GOT_R1235)return;window.ARMA_GOT_R1235='20261213';
+const causes=['Maquina detenida por operaciones','Maquina detenida en Mantenimiento'];
+const $=id=>document.getElementById(id),el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n;};
+const getToken=()=>typeof token==='function'?token():localStorage.getItem('ARMA_TOKEN')||sessionStorage.getItem('ARMA_TOKEN')||'';
+const endpoint=()=>window.ARMA_OT_R067_API||window.ARMA_BACKEND_URL||window.ARMA_API_URL||'https://script.google.com/macros/s/AKfycbyuMMeKzICtFnCnMA3xfmBj9hR1KHklRXytrod5Cj6FVOjjUBrem6bf7JW_Omd68X1FEQ/exec';
+let actor='',asset='',selectedLabel='',rows=[],busy=false,seq=0,loaded=false,dlg,button;
+const pendingKey=()=> 'ARMA_R1235_PENDING_'+actor;
+function pending(){const raw=localStorage.getItem(pendingKey());return raw?JSON.parse(raw):null;}
+function remember(p){if(pending())throw Error('Existe una operacion pendiente.');const str=JSON.stringify(p);localStorage.setItem(pendingKey(),str);if(localStorage.getItem(pendingKey())!==str)throw Error('No se pudo conservar el recibo local.');}
+function forget(){localStorage.removeItem(pendingKey());}
+async function api(action,data={},t=getToken()){
+ if(!t||t!==getToken())throw Error('Sesion modificada.');
+ const c=new AbortController(),timer=setTimeout(()=>c.abort(),action==='r1235StopCommit'?180000:90000);
+ try{const r=await fetch(endpoint(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...data,action,token:t}),signal:c.signal,cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const v=await r.json();if(!v||typeof v.ok!=='boolean'||t!==getToken())throw Error('Respuesta o sesion no confirmada');return v;}finally{clearTimeout(timer);}
+}
+function requireOK(v){if(!v.ok)throw Error(v.error||'Operacion no confirmada');return v;}
+function status(s){$('r1235Status').textContent=s;}
+function dates(){return {start:$('r1235Start').value,end:$('r1235End').value};}
+function valid(){const d=dates();return !!asset&&!!d.start&&!!d.end&&d.start<=d.end;}
+function checks(){return Array.from($('r1235Rows').querySelectorAll('input:checked')).map(n=>rows[Number(n.dataset.idx)]).filter(r=>r&&r.eligible);}
+function controls(){const p=pending();$('r1235Confirm').disabled=busy||!!p||!valid()||!causes.includes($('r1235Cause').value)||!checks().length;$('r1235Recover').hidden=!p;$('r1235Recover').disabled=busy;for(const id of ['r1235Start','r1235End','r1235Cause','r1235Query','r1235Exit'])$(id).disabled=busy;$('r1235Tree').inert=busy;$('r1235Rows').inert=busy;$('r1235Count').textContent=checks().length+' seleccionadas';}
+function clearRows(){seq++;rows=[];$('r1235Rows').replaceChildren();controls();}
+function renderRows(){const body=$('r1235Rows');body.replaceChildren();rows.forEach((r,i)=>{const tr=el('tr'),td=el('td'),cb=el('input');cb.type='checkbox';cb.dataset.idx=i;cb.disabled=!r.eligible;cb.setAttribute('aria-label','Seleccionar '+r.id);cb.addEventListener('change',controls);td.append(cb);tr.append(td,el('td',r.date),el('td',r.id));const name=el('td',r.pmo);if(r.reason){const note=el('small','No seleccionable: '+r.reason.replaceAll('_',' '));name.append(note);}tr.append(name);body.append(tr);});controls();}
+async function query(){if(busy)return;clearRows();if(!valid()){status('Seleccione equipo y rango de fechas.');return;}const stamp=seq;status('Consultando OT...');try{const r=requireOK(await api('r1235StopList',{asset,...dates()}));if(stamp!==seq)return;if(r.user!==actor)throw Error('Usuario cambiado');rows=r.rows||[];renderRows();status(rows.length+' OT abiertas; '+rows.filter(r=>r.eligible).length+' seleccionables.');}catch(e){if(stamp===seq)status(e.message);}}
+function selectNode(n){if(busy)return;asset=n.id;selectedLabel=(n.code?n.code+' - ':'')+n.name;$('r1235Asset').textContent=selectedLabel;for(const b of $('r1235Tree').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.id===asset));query();}
+function tree(data){const host=$('r1235Tree');host.replaceChildren();const nodes=new Map(data.map(n=>[String(n.id).toUpperCase(),n])),children=new Map();for(const n of data){const p=String(n.parent||'').toUpperCase(),key=nodes.has(p)?p:'';if(!children.has(key))children.set(key,[]);children.get(key).push(n);}const seen=new Set();function render(n,depth){const key=String(n.id).toUpperCase();if(seen.has(key)||depth>40)return el('span','Jerarquia no conciliada');seen.add(key);const name=(n.code&&n.code!==n.name?n.code+' - ':'')+n.name,b=el('button',name);b.type='button';b.dataset.id=n.id;b.disabled=!n.selectable;b.setAttribute('aria-pressed','false');b.onclick=()=>selectNode(n);const ch=children.get(key)||[];if(!ch.length)return b;const d=el('details'),s=el('summary',name);d.open=depth<2;d.append(s);if(n.selectable)d.append(b);const sub=el('div');sub.className='r1235Branch';ch.forEach(c=>sub.append(render(c,depth+1)));d.append(sub);return d;}for(const n of children.get('')||[])host.append(render(n,0));if(!host.childNodes.length)host.append(el('p','No hay activos autorizados.'));}
+function uuid(){if(!crypto.randomUUID)throw Error('Navegador sin generador seguro de operaciones.');return crypto.randomUUID();}
+function matches(r,p){return r&&r.ok===true&&r.receiptStatus==='COMMITTED'&&r.idOT===p.idOT&&r.operationId===p.operationId&&r.hash===p.hash&&r.kind==='STOP_CLOSE'&&r.result&&r.result.estado==='OTCT'&&r.result.causa===p.cause;}
+async function receipt(p,t){return api('r1235StopReceipt',p,t);}
+async function settle(p,r,t){
+ if(!matches(r,p)){status('Resultado no confirmado de '+p.idOT+'. No repita el cierre. Consulte el recibo.');return false;}
+ if(r.projectionPending){status(p.idOT+' cerrada. Esperando conciliacion de proyecciones...');for(let i=0;i<8;i++){await new Promise(resolve=>setTimeout(resolve,5000));r=await receipt(p,t);if(!matches(r,p))return false;if(!r.projectionPending)break;}}
+ if(r.projectionPending){status(p.idOT+' cerrada; conciliacion pendiente. No repita. Consulte el recibo.');return false;}
+ forget();return true;
+}
+async function recover(){if(busy)return;const p=pending();if(!p)return;busy=true;controls();try{const r=await receipt(p,getToken());if(await settle(p,r,getToken())){await refreshAfter();status(p.idOT+' confirmada y conciliada. Consulte el listado antes de continuar.');}}catch(e){status('Recibo no confirmado. No repita: '+e.message);}finally{busy=false;controls();}}
+async function refreshAfter(){rows=[];$('r1235Rows').replaceChildren();try{if(typeof armaRefreshListSilent==='function')await armaRefreshListSilent();}catch(_){}}
+async function confirm(){if(busy||pending()||!valid())return;const chosen=checks(),cause=$('r1235Cause').value;if(!chosen.length||!causes.includes(cause))return;if(!window.confirm('Cerrar tecnicamente '+chosen.length+' OT de '+selectedLabel+'?\n'+cause+'\nSe registrara NO APLICA; no ejecucion de mantenimiento.'))return;
+ const t=getToken(),range=dates(),target=asset;busy=true;controls();let done=0,dispatched=false;
+ try{for(const row of chosen){dispatched=false;status('Preparando '+row.id+' ('+(done+1)+'/'+chosen.length+')...');const p={idOT:row.id,operationId:uuid(),asset:target,...range,cause,state:row.state,date:row.date,revision:row.revision};const prepared=requireOK(await api('r1235StopPrepare',p,t));if(prepared.idOT!==p.idOT||prepared.operationId!==p.operationId||prepared.revision!==p.revision||!/^[a-f0-9]{64}$/.test(prepared.hash))throw Error('Preparacion no coincide');p.hash=prepared.hash;remember(p);dispatched=true;status('Cerrando '+row.id+'...');const result=await api('r1235StopCommit',p,t);if(!result.ok&&result.safeReject===true){forget();dispatched=false;throw Error(result.error||'Rechazo seguro');}if(!await settle(p,result,t))throw Error('Resultado o proyecciones pendientes; use Consultar recibo.');done++;dispatched=false;}
+ await refreshAfter();status('Cierre finalizado: '+done+' de '+chosen.length+' OT confirmadas y conciliadas. PDF en cola de regeneracion.');
+ }catch(e){await refreshAfter();status('Confirmadas y conciliadas: '+done+' de '+chosen.length+'. Lote detenido. '+(dispatched?'No repita la OT pendiente. ':'')+e.message);}finally{busy=false;controls();}}
+async function open(){if(busy)return;try{const access=requireOK(await api('r1235StopAccess'));if(access.user!==actor){button.hidden=true;return;}if(!dlg.open)dlg.showModal();if(!loaded){status('Cargando arbol MEL...');const r=requireOK(await api('r1235StopTree'));tree(r.rows||[]);loaded=true;}status(pending()?'Existe una operacion pendiente. Consulte su recibo.':'Seleccione equipo, fechas y causa.');controls();}catch(e){if(dlg.open)status(e.message);else button.hidden=true;}}
+function install(){if(button)return;const hero=document.querySelector('.hero-actions'),home=hero&&hero.querySelector('a.home,a.arma-home-card');if(!home)return;button=el('button');button.type='button';button.id='btnStopCloseR1235';button.hidden=true;const icon=el('span','\u2161');icon.setAttribute('aria-hidden','true');button.append(icon,el('strong','CIERRE MASIVO'));button.title='Cierre masivo por maquina detenida';home.before(button);button.onclick=open;const position=()=>{if(home.parentNode===hero&&home.previousElementSibling!==button)home.before(button);};new MutationObserver(position).observe(hero,{childList:true});
+ const css=el('style');css.textContent=`
+.hero .hero-actions>#btnStopCloseR1235{order:4!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;gap:12px!important;height:82px!important;min-height:82px!important;max-width:100%!important;width:max-content!important;flex:0 0 auto!important;padding:12px 16px!important;border:1px solid #d3e2ef!important;border-radius:18px!important;color:#073b70!important;background:linear-gradient(90deg,#004b9b,#0076d7,#00bfd6,#55b52e) top/100% 5px no-repeat,linear-gradient(145deg,#fff,#f3f8ff)!important;box-shadow:0 10px 22px rgba(0,42,90,.12)!important;font:800 13.5px/1.2 Segoe UI,Arial,sans-serif!important;cursor:pointer!important}
+.hero .hero-actions>#btnStopCloseR1235[hidden]{display:none!important}.hero .hero-actions.arma-r1231-actions>a:is(.home,.arma-home-card):not(#btnStopCloseR1235){order:5!important}.hero .hero-actions>#btnStopCloseR1235>span{display:grid;place-items:center;width:48px;height:48px;flex:0 0 48px;background:#e9f3ff;border-radius:12px;color:#07599f;font-size:26px;box-shadow:inset 0 0 0 1px #d5e6f7}.hero .hero-actions>#btnStopCloseR1235:hover{transform:translateY(-2px)}
+#r1235Dialog{box-sizing:border-box;width:min(1120px,96vw);max-height:92vh;padding:0;border:1px solid #c7d9e9;border-radius:18px;background:#fff;color:#073b70;font:14px/1.4 Segoe UI,Arial,sans-serif;box-shadow:0 18px 70px #123a7066}#r1235Dialog::backdrop{background:#07213cbb}#r1235Dialog header{background:#07599f;color:white;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}#r1235Dialog header h2{margin:0;font-size:19px}#r1235Dialog .r1235Body{display:grid;grid-template-columns:minmax(220px,31%) minmax(0,1fr);gap:16px;padding:16px}#r1235Tree{max-height:55vh;overflow:auto;background:#f4f8fc;padding:10px;border:1px solid #d7e6f3;border-radius:10px}#r1235Tree details{margin:5px 0}#r1235Tree summary{cursor:pointer;font-weight:700}#r1235Tree button{display:block;width:100%;text-align:left;white-space:normal;border:0;padding:6px;background:transparent;color:#073b70;cursor:pointer}#r1235Tree button[aria-pressed=true]{background:#d3eafb;font-weight:bold}#r1235Tree button:disabled{opacity:.65;cursor:default}.r1235Branch{padding-left:12px;border-left:1px solid #b9d5ea}#r1235Dialog .r1235Fields{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:12px 0}#r1235Dialog label{display:flex;flex-direction:column;gap:4px;font-weight:700}#r1235Dialog input[type=date],#r1235Dialog select{padding:8px;border:1px solid #b9d5ea;max-width:100%;background:white;color:#073b70}#r1235Dialog button:not(#r1235Tree button){padding:9px 12px;border:0;border-radius:9px;background:#0768b2;color:white;font-weight:700;cursor:pointer}#r1235Dialog button:disabled{opacity:.5;cursor:not-allowed}#r1235Dialog table{width:100%;border-collapse:collapse}#r1235Dialog th,#r1235Dialog td{padding:8px;border-bottom:1px solid #d9e6f0;text-align:left;vertical-align:top}#r1235Dialog th{background:#edf5fc}#r1235Dialog td small{display:block;color:#955418}#r1235Dialog input[type=checkbox]{width:17px;height:17px}#r1235Dialog .r1235Table{max-height:40vh;overflow:auto}#r1235Dialog footer{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:15px 20px;border-top:1px solid #d9e6f0}#r1235Dialog #r1235Confirm{background:#9e3d12}#r1235Status{min-height:24px;overflow-wrap:anywhere}#r1235Dialog [hidden]{display:none!important}@media(max-width:700px){#r1235Dialog .r1235Body{grid-template-columns:1fr}#r1235Tree{max-height:28vh}#r1235Dialog .r1235Table{max-height:30vh}}
+`;document.head.append(css);
+ dlg=el('dialog');dlg.id='r1235Dialog';dlg.setAttribute('aria-labelledby','r1235Title');dlg.innerHTML=`<header><h2 id="r1235Title">CIERRE MASIVO POR MAQUINA DETENIDA</h2><button type="button" id="r1235Exit">Cerrar</button></header><div class="r1235Body"><aside><h3>Arbol MEL</h3><div id="r1235Tree"></div></aside><section><strong>Equipo: <span id="r1235Asset">Sin seleccionar</span></strong><div class="r1235Fields"><label>Inicio<input type="date" id="r1235Start"></label><label>Fin<input type="date" id="r1235End"></label><label>Causa<select id="r1235Cause"><option value="">Seleccione causa</option></select></label><button type="button" id="r1235Query">Consultar</button></div><p id="r1235Status" role="status" aria-live="polite"></p><div class="r1235Table"><table><thead><tr><th>Check</th><th>Fecha</th><th>OT</th><th>PMO</th></tr></thead><tbody id="r1235Rows"></tbody></table></div></section></div><footer><span id="r1235Count">0 seleccionadas</span><button type="button" id="r1235Recover" hidden>Consultar recibo pendiente</button><button type="button" id="r1235Confirm" disabled>Confirmar cierre masivo</button></footer>`;document.body.append(dlg);for(const c of causes){const o=el('option',c);o.value=c;$('r1235Cause').append(o);}$('r1235Exit').onclick=()=>{if(!busy)dlg.close();};dlg.addEventListener('cancel',e=>{if(busy)e.preventDefault();});$('r1235Query').onclick=query;$('r1235Start').onchange=query;$('r1235End').onchange=query;$('r1235Cause').onchange=controls;$('r1235Confirm').onclick=confirm;$('r1235Recover').onclick=recover;
+ (async()=>{for(let i=0;i<15;i++){if(getToken())break;await new Promise(r=>setTimeout(r,500));}try{const a=requireOK(await api('r1235StopAccess'));actor=a.user;if(actor){pending();button.hidden=false;}}catch(e){console.warn('R1235 acceso no habilitado');}})();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
 })();
 
 </script><!-- ARMA-GOT-R120-END -->
