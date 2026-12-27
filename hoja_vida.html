@@ -7,7 +7,7 @@
 <title>ARMA | HOJA DE VIDA DE EQUIPOS</title>
 <link rel="manifest" href="manifest.webmanifest">
 <script data-arma-pwa-navigation="1" defer src="arma-pwa-navigation.js"></script>
-<!-- ARMA HOJA DE VIDA V04.2 R118 2026-12-08 (BASE R115) -->
+<!-- ARMA HOJA DE VIDA V04.3 R125 2026-12-27 (API R115, CONSULTA POR ALCANCE MEL) -->
 <link rel="stylesheet" href="arma-pdf/v1.2/viewer.css">
 <style>
 :root{
@@ -1049,9 +1049,9 @@ async function hvLoadHistory(id,seq,t){
     if(!current())return;
     if(j.version!=='R115_HV_FAST_20261206'||j.id!==id||j.truncated!==false||!Array.isArray(j.interventions))throw Error('IDENTIDAD_HISTORIAL_DIVERGENTE');
     const rows=j.interventions,seen=new Set();let ot=0,bt=0;
-    for(const r of rows){if(!r||!['OT','BT'].includes(r.type)||typeof r.id!=='string'||!r.id)throw Error('INTERVENCION_INVALIDA');const key=r.type+'|'+r.id;if(seen.has(key))throw Error('HISTORIAL_DUPLICADO');seen.add(key);if(r.type==='OT')ot++;else bt++;}
+    for(const r of rows){if(!r||!['OT','BT'].includes(r.type)||typeof r.id!=='string'||!r.id||typeof r.canOpen!=='boolean')throw Error('INTERVENCION_INVALIDA');const key=r.type+'|'+r.id;if(seen.has(key))throw Error('HISTORIAL_DUPLICADO');seen.add(key);if(r.type==='OT')ot++;else bt++;}
     const s=j.stats||{};if(s.total!==rows.length||s.ot!==ot||s.bt!==bt)throw Error('TOTAL_HISTORIAL_DIVERGENTE');
-    console.info('ARMA_HV_R115_HISTORIAL',j.diagnostics||{});
+    console.info('ARMA_HV_R125_HISTORIAL',j.diagnostics||{});
     await hvProgressHistory(rows,{total:rows.length,ot,bt},current);
   }catch(e){if(current()){if(isAccessDeniedError(e)){clearAccessUi();toast('ACCESO NO DISPONIBLE');return;}hvHistoryRenderSeq++;interventions=[];hvHistoryState='ERROR';renderStats(null);renderInterventions();byId('historyRetry').classList.remove('hidden');toast('HISTORIAL NO DISPONIBLE: '+String(e.message||e).slice(0,140));}}
 }
@@ -1092,7 +1092,7 @@ async function openIntervention(type,id){
     ctrl.open({id,selectionStart:start,isCurrent:current,loadBytes:async()=>{
       if(!current())throw Error('CONSULTA_CANCELADA');
       const r=await request('hvPdfR115',{idActivo:asset,type,id},{attempts:1,timeoutMs:150000,dedupe:false});
-      if(!current()||r.docId!==id||r.docType!==(type==='BT'?'RT':'OT')||r.mimeType!=='application/pdf'||!r.readOnly)throw Error('IDENTIDAD PDF DIVERGENTE');
+      if(!current()||r.docId!==id||r.docType!==(type==='BT'?'RT':'OT')||r.mimeType!=='application/pdf'||r.readOnly!==true)throw Error('IDENTIDAD PDF DIVERGENTE');
       const b=hvDecode(r,10*1024*1024);if(b.length<5||![37,80,68,70,45].every((v,i)=>b[i]===v))throw Error('PDF_INVALIDO');r.base64='';return b;
     }});
   }catch(e){if(current())byId('viewer').querySelector('[data-apv="status"]').textContent='PDF NO DISPONIBLE: '+String(e.message||e).slice(0,140)}
